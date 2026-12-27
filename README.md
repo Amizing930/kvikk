@@ -1,14 +1,20 @@
 # Kvikk
 
-A macro app for Hyprland. You connect blocks, press a key, and it types, clicks
+A macro app for Linux. You connect blocks, press a key, and it types, clicks
 and scrolls for you. Kvikk is Norwegian for quick.
 
 ![A macro in Kvikk that types numbered photo names](docs/Kvikk-screenshot.png)
 
 ## Install
 
-You need Hyprland with a Lua config. I use version 0.57 and haven't tested older
-ones. Other desktops don't work.
+There are no downloads yet. Build the installers yourself with `bin/package`
+(needs podman), or follow the steps for building Kvikk below.
+
+| You have | Install with |
+| --- | --- |
+| Ubuntu 24.04 or newer, Debian 13 | `sudo apt install ./kvikk_0.2.0_amd64.deb` |
+| Fedora | `sudo dnf install ./kvikk-0.2.0-1.x86_64.fedora.rpm` |
+| openSUSE Tumbleweed | `sudo zypper install --allow-unsigned-rpm ./kvikk-0.2.0-1.x86_64.opensuse.rpm` |
 
 On Arch:
 
@@ -19,8 +25,36 @@ cd kvikk/arch
 makepkg -si
 ```
 
-Then open Kvikk from your launcher. To remove it, turn off
-Start at login and run `sudo pacman -R kvikk`.
+Then open Kvikk from your launcher. To remove it, turn off Start at login and
+remove `kvikk` with your package manager.
+
+### Desktops
+
+| | Hyprland | KDE Plasma | GNOME |
+| --- | --- | --- | --- |
+| Hotkeys, typed words, typing, clicking, recording, show twice | Yes | Yes | Yes |
+| Find color, find text | Yes | Yes | Yes, but slower. GNOME asks you first |
+| Move mouse | Yes | Yes | Yes |
+| Hotkeys that only work in one app | Yes | No | No |
+
+Hyprland needs a Lua config. I use version 0.57 there, and tested KDE Plasma 6.8
+on Fedora 45 and GNOME on Ubuntu 26.04 in virtual machines. Other Wayland desktops
+may work too, but I haven't tried them.
+
+### Permissions
+
+Kvikk types through a virtual keyboard, `/dev/uinput`. The install lets the
+logged-in user open it. If Kvikk still says it isn't allowed, restart your computer.
+
+Hyprland tells Kvikk when you press a hotkey. Other desktops don't, so there Kvikk
+has to read your keyboard itself. It asks the first time, and you click **Allow**.
+
+Both of these also count for other programs you run: they can press keys, and after
+Allow they can read what you type. If you don't want that, don't click Allow. To
+undo it, run `sudo /usr/lib/kvikk/allow-keyboard remove` and restart your computer.
+Removing the package and restarting undoes it too.
+
+### Build it yourself
 
 <details>
 <summary>Debian and Ubuntu</summary>
@@ -66,15 +100,6 @@ sudo cmake --install build --prefix /usr
 sudo udevadm control --reload
 sudo udevadm trigger /dev/uinput
 ```
-
-Kvikk builds and passes its tests on Debian 13, Ubuntu 24.04 and 26.04, Fedora and
-openSUSE Tumbleweed. I've only used it for real on Arch.
-
-### Permissions
-
-Kvikk types through a virtual keyboard, `/dev/uinput`. The install adds a udev
-rule that lets the logged-in user open it. That means other programs you run can
-press keys too. If Kvikk still says it isn't allowed, restart your computer.
 
 ## Your first macro
 
@@ -122,13 +147,13 @@ press the keys again, do the next one, and press your macro's hotkey.
 ### Only in one app
 
 A hotkey or typed word can work in just one app. Pick **One app** on the block.
-The key works as normal everywhere else.
+The key works as normal everywhere else. This needs Hyprland.
 
 ## Good to know
 
 - Recording and show twice save every key you press, so don't type passwords
   while they're on.
-- Typed words are matched inside Hyprland. What you type isn't saved or sent
+- To notice typed words, Kvikk looks at what you type. It isn't saved or sent
   anywhere.
 - If the hotkey uses Ctrl, Alt, Shift or Super, the macro starts when you let go
   of them. For "while held", use a single key like F6.
