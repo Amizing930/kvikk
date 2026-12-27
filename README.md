@@ -19,7 +19,8 @@ cd kvikk/arch
 makepkg -si
 ```
 
-Then open Kvikk from your launcher. To remove it, run `sudo pacman -R kvikk`.
+Then open Kvikk from your launcher. To remove it, turn off
+Start at login and run `sudo pacman -R kvikk`.
 
 <details>
 <summary>Other distros</summary>
