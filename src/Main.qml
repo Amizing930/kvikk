@@ -447,11 +447,19 @@ ApplicationWindow {
                         visible: win.macro !== null
                         Repeater {
                             model: win.groups
-                            delegate: Row {
+                            delegate: Flow {
                                 id: group
                                 required property var modelData
+                                // As wide as one row, or wrapped in a narrow window.
+                                width: {
+                                    let row = groupLabel.width
+                                    for (let i = 0; i < chips.count; ++i)
+                                        row += spacing + (chips.itemAt(i)?.width ?? 0)
+                                    return Math.min(row, parent.width)
+                                }
                                 spacing: 4
                                 Label {
+                                    id: groupLabel
                                     height: 28
                                     rightPadding: 4
                                     verticalAlignment: Text.AlignVCenter
@@ -460,6 +468,7 @@ ApplicationWindow {
                                     color: win.c.grey
                                 }
                                 Repeater {
+                                    id: chips
                                     model: group.modelData.types
                                     delegate: Rectangle {
                                         id: chip

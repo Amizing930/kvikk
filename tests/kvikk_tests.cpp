@@ -792,6 +792,17 @@ private slots:
         };
         auto block = [&](int i) { return backend.macros().value(0).toMap()["blocks"].toList().value(i).toMap(); };
 
+        // Every block button fits in a tiled window on a small screen.
+        const QSize size = window->size();
+        window->resize(616, 690);
+        for (const char *type : {"recording", "pattern", "notify", "switch"}) {
+            auto *button = item(window->contentItem(), QString("add ") + type);
+            QVERIFY(button);
+            QTRY_VERIFY(button->mapToScene(QPointF(button->width(), 0)).x() <= 616 - 14);
+        }
+        window->resize(size);
+        QTRY_COMPARE(window->contentItem()->width(), size.width());
+
         // A letter alone isn't a valid hotkey.
         click("record 1");
         QTest::keyClick(window, Qt::Key_A);
