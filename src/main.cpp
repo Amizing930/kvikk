@@ -25,7 +25,7 @@ int main(int argc, char *argv[]) {
     // QApplication instead of QGuiApplication, for the tray menu.
     QApplication app(argc, argv);
     app.setApplicationName("kvikk");
-    app.setApplicationVersion("0.2.1");
+    app.setApplicationVersion("0.2.2");
 
     // Must match kvikk.desktop for the icon to show up. The built-in icon is for running from
     // build/.
