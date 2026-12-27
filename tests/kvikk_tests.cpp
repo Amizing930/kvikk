@@ -532,6 +532,14 @@ private slots:
         QTRY_VERIFY(!player.running("m"));
     }
 
+    void logoFollowsTheLook() {
+        const QString prefix = "data:image/svg+xml;base64,", url = Backend::logo("#123456");
+        QVERIFY(url.startsWith(prefix));
+        const QByteArray svg = QByteArray::fromBase64(url.mid(prefix.size()).toLatin1());
+        QVERIFY(svg.contains("#123456"));
+        QVERIFY(!svg.contains("<rect") && !svg.contains("#fff"));
+    }
+
     void keyWatcherFindsHotkeysAndWords() {
         KeyWatcher watcher;
         const Keymap keymap("us");

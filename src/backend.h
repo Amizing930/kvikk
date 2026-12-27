@@ -62,6 +62,8 @@ public:
     bool needsScreen() const;
     bool knowsApps() const { return !m_desktop || m_desktop->knowsApps(); }
     Q_INVOKABLE void allowKeyboard();
+    // share/kvikk.svg without its background and in this color, as a data URL.
+    Q_INVOKABLE static QString logo(const QString &color);
     // Takes a screenshot, so the desktop asks the user. Returns whether it's allowed.
     Q_INVOKABLE bool allowScreen();
     int countdown() const { return m_countdown; }

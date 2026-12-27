@@ -465,6 +465,14 @@ bool Backend::allowScreen() {
     return m_screenAllowed;
 }
 
+QString Backend::logo(const QString &color) {
+    QFile file(":/kvikk.svg");
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray svg = file.readAll().replace("<rect width=\"180\" height=\"180\"/>", "").replace("#fff", color.toLatin1());
+    return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
+}
+
 void Backend::allowKeyboard() {
     // It's next to the app, both when installed in /usr and in another place.
     auto *allow = new QProcess(this);

@@ -588,7 +588,7 @@ ApplicationWindow {
                             y: parent.height / 2 - 220
                             width: 180
                             height: 180
-                            source: "qrc:/kvikk.svg"
+                            source: backend.logo(win.c.fg)
                             sourceSize: Qt.size(360, 360)
                             visible: win.macro === null
                         }
