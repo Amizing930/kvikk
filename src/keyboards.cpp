@@ -2,6 +2,7 @@
 
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusReply>
 #include <QGuiApplication>
 #include <QProcess>
 #include <QRegularExpression>
@@ -152,6 +153,26 @@ void KeyWatcher::wheel(int amount, std::deque<Event> *events) {
         events->push_back({Event::Recorded, amount > 0 ? "w 1" : "w -1"});
 }
 
+LayoutWatcher::LayoutWatcher() {
+    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper().contains("KDE")) {
+        auto bus = QDBusConnection::sessionBus();
+        for (const char *signal : {"layoutChanged", "layoutListChanged"})
+            bus.connect("org.kde.keyboard", "/Layouts", "org.kde.KeyboardLayouts", signal, this, SIGNAL(changed()));
+        return;
+    }
+    // Prints a line for each change.
+    connect(&m_gsettings, &QProcess::readyReadStandardOutput, this, [this] {
+        m_gsettings.readAllStandardOutput();
+        emit changed();
+    });
+    m_gsettings.start("gsettings", {"monitor", "org.gnome.desktop.input-sources"});
+}
+
+LayoutWatcher::~LayoutWatcher() {
+    m_gsettings.kill();
+    m_gsettings.waitForFinished(500);
+}
+
 bool KeyWatcher::modifierDown() const { return modifiersOf(m_down) & ~Macro::Shift; }
 
 void KeyWatcher::reset() {
@@ -160,8 +181,9 @@ void KeyWatcher::reset() {
     m_last.clear();
 }
 
-Keyboards::Keyboards(Pressed pressed, Recorded recorded, LetGo letGo)
+Keyboards::Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo)
     : m_pressed(std::move(pressed)), m_recorded(std::move(recorded)), m_letGo(std::move(letGo)) {
+    QObject::connect(&m_layout, &LayoutWatcher::changed, &m_layout, std::move(reloaded));
     m_keys = create("Kvikk keyboard", [](int file) {
         ioctl(file, UI_SET_EVBIT, EV_KEY);
         for (int key = KEY_ESC; key < BTN_MISC; ++key)
@@ -247,10 +269,13 @@ bool Keyboards::needsPermission() const {
 Keymap Keyboards::keymap() const {
     const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper();
     if (desktop.contains("KDE")) {
+        // Which of the layouts is in use now.
+        QDBusInterface layouts("org.kde.keyboard", "/Layouts", "org.kde.KeyboardLayouts");
+        const int index = int(QDBusReply<uint>(layouts.call("getLayout")).value());
         const QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/kxkbrc", QSettings::IniFormat);
-        const QString layout = settings.value("Layout/LayoutList").toStringList().value(0);
+        const QString layout = settings.value("Layout/LayoutList").toStringList().value(index);
         if (settings.value("Layout/Use").toBool() && !layout.isEmpty())
-            return Keymap(layout, settings.value("Layout/VariantList").toStringList().value(0));
+            return Keymap(layout, settings.value("Layout/VariantList").toStringList().value(index));
     } else {
         // Like [('xkb', 'no'), ('xkb', 'us+dvorak')], with the one in use first in mru-sources.
         static const QRegularExpression source("\\('xkb', '([^'+]+)\\+?([^']*)'\\)");

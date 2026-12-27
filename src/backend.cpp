@@ -150,17 +150,17 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
         };
         auto recorder = [this](const std::string &event) { recorded(event); };
         auto letGo = [this](int modifier) { m_player->letGo(modifier); };
+        auto reloaded = [this] {
+            QMetaObject::invokeMethod(this, [this] {
+                // Typing reads the keymap, so stop everything before replacing it.
+                m_player->setMacros({});
+                m_keymap = m_desktop->keymap();
+                apply();
+            }, Qt::QueuedConnection);
+        };
         if (Hotkeys::socketDirectory().isEmpty()) {
-            m_desktop = std::make_unique<Keyboards>(pressed, recorder, letGo);
+            m_desktop = std::make_unique<Keyboards>(pressed, reloaded, recorder, letGo);
         } else {
-            auto reloaded = [this] {
-                QMetaObject::invokeMethod(this, [this] {
-                    // Typing reads the keymap, so stop everything before replacing it.
-                    m_player->setMacros({});
-                    m_keymap = m_desktop->keymap();
-                    apply();
-                }, Qt::QueuedConnection);
-            };
             m_desktop = std::make_unique<Hotkeys>(Hotkeys::socketDirectory(), pressed, reloaded, recorder, letGo,
                                                   [this](const std::string &id) { m_player->left(id); });
         }

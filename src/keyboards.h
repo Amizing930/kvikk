@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QHash>
+#include <QObject>
+#include <QProcess>
 #include <QSet>
 
 #include <condition_variable>
@@ -49,6 +51,21 @@ private:
     bool m_recording = false;
 };
 
+// Tells when the user switches to another keyboard layout, on KDE and GNOME.
+class LayoutWatcher : public QObject {
+    Q_OBJECT
+
+public:
+    LayoutWatcher();
+    ~LayoutWatcher() override;
+
+signals:
+    void changed();
+
+private:
+    QProcess m_gsettings;
+};
+
 // Hotkeys on desktops that don't have them for apps, like GNOME and KDE. Takes over the keyboards in
 // /dev/input and passes every key on through a virtual one, except the hotkeys.
 class Keyboards : public Desktop {
@@ -56,8 +73,10 @@ public:
     using Pressed = std::function<void(const std::string &id, bool down)>;
     using Recorded = std::function<void(const std::string &event)>;
     using LetGo = std::function<void(int modifier)>;
+    using Reloaded = std::function<void()>;
 
-    Keyboards(Pressed pressed, Recorded recorded, LetGo letGo);
+    // reloaded runs on the thread that made this, when keymap() has changed.
+    Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo);
     ~Keyboards() override;
 
     QString bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers, const Keymap &keymap, bool letGo) override;
@@ -81,6 +100,7 @@ private:
     Pressed m_pressed;
     Recorded m_recorded;
     LetGo m_letGo;
+    LayoutWatcher m_layout;
 
     // Only used by the listening thread.
     std::map<std::string, Device> m_devices;
