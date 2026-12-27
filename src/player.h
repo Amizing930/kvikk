@@ -55,6 +55,8 @@ struct Host {
     // A macro started or ended.
     std::function<void()> changed;
     std::function<std::vector<Step>(const QString &text)> type;
+    // Typing waits while this is true, or the letters would be shortcuts.
+    std::function<bool()> modifierDown;
     std::function<std::optional<QPoint>(const QVariantMap &values)> look;
     std::function<void(const QString &title, const QString &body)> notify;
     // The next steps of a pattern. count starts at 2. Empty ends the macro.

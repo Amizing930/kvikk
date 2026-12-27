@@ -264,10 +264,10 @@ ApplicationWindow {
                 objectName: "allowKeyboard"
                 Layout.leftMargin: 12
                 Layout.bottomMargin: 18
-                visible: backend.needsPermission
+                visible: backend.needsPermission || backend.needsScreen
                 filled: true
                 text: qsTr("Allow")
-                onClicked: backend.allowKeyboard()
+                onClicked: backend.needsPermission ? backend.allowKeyboard() : backend.allowScreen()
             }
 
             RowLayout {

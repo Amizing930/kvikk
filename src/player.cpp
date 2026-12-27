@@ -209,8 +209,10 @@ void Player::play(Run &run, const Macro &macro) {
         run.wake.wait_until(lock, deadline, [&run] { return run.stop.load(); });
     };
     std::minstd_rand random(std::random_device{}());
-    auto playSteps = [&](const std::vector<Step> &steps) {
+    auto playSteps = [&](const std::vector<Step> &steps, bool typing = false) {
         for (const Step &step : steps) {
+            while (typing && !run.stop && step.type == EV_KEY && step.value && m_host.modifierDown && m_host.modifierDown())
+                pause(10);
             if (run.stop)
                 return;
             if (step.type)
@@ -232,7 +234,7 @@ void Player::play(Run &run, const Macro &macro) {
             playSteps(node.steps);
             break;
         case Node::Text:
-            playSteps(m_host.type ? m_host.type(fill(macro.group, text("text"))) : std::vector<Step>());
+            playSteps(m_host.type ? m_host.type(fill(macro.group, text("text"))) : std::vector<Step>(), true);
             break;
         case Node::Number: {
             const double a = value("a"), b = value("b"), old = value("name");

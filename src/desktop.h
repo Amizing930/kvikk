@@ -45,6 +45,8 @@ public:
     virtual QJsonArray windows() const { return {}; }
     virtual bool knowsApps() const { return false; }
     virtual void focusWindow() {}
+    // The user holds Ctrl, Alt or Super. Can be called from any thread.
+    virtual bool modifierDown() const { return false; }
     // The user has to allow reading the keyboard first.
     virtual bool needsPermission() const { return false; }
 };

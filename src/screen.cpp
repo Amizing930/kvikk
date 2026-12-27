@@ -1,5 +1,6 @@
 #include "screen.h"
 
+#include <atomic>
 #include <QBuffer>
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -23,6 +24,8 @@
 #include <unistd.h>
 
 namespace {
+
+std::atomic<bool> portalRefused{false};
 
 QByteArray run(const QString &program, const QStringList &arguments, const QByteArray &input = {}) {
     QProcess process;
@@ -98,8 +101,14 @@ QRect Screen::desktop() {
     return screen ? screen->virtualGeometry() : QRect();
 }
 
+bool Screen::refused() { return portalRefused; }
+
+bool Screen::asks() {
+    return !qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE") && !qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper().contains("KDE");
+}
+
 QImage Screen::everything() {
-    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper().contains("KDE"))
+    if (asks())
         return fromPortal(60000); // time to answer the question GNOME asks the first time
     return grab(desktop());
 }
@@ -120,7 +129,8 @@ QImage Screen::fromPortal(int timeout) {
     if (!bus.send(call))
         return {};
     loop.exec();
-    if (answer.file.isEmpty())
+    portalRefused = answer.file.isEmpty();
+    if (portalRefused)
         return {};
     // The portal saves a file every time, so remove it again.
     const QImage image = QImage(answer.file).convertToFormat(QImage::Format_RGB32);

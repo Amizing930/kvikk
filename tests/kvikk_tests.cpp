@@ -505,6 +505,33 @@ private slots:
         QCOMPARE(waits(Block::Typed, {{"text", "mail!"}}), int(Macro::Shift));
     }
 
+    void typingWaitsWhileAModifierIsDown() {
+        std::atomic<int> sent{0};
+        std::atomic<bool> down{true};
+        Host host;
+        host.send = [&](const Step &) { ++sent; };
+        host.type = [](const QString &text) { return Graph::typing(text, Keymap("us")).steps; };
+        host.modifierDown = [&] { return down.load(); };
+        Player player(host);
+        Macro macro;
+        Node node;
+        node.kind = Node::Text;
+        node.values = {{"text", "ab"}};
+        macro.nodes = {node};
+        player.setMacros({{"m", macro}});
+        player.pressed("m");
+        QTest::qWait(80);
+        QCOMPARE(sent.load(), 0);
+        down = false;
+        QTRY_VERIFY(sent.load() >= 4);
+        // Stopping works while it waits.
+        down = true;
+        QTRY_VERIFY(!player.running("m"));
+        player.pressed("m");
+        player.stopAll();
+        QTRY_VERIFY(!player.running("m"));
+    }
+
     void keyWatcherFindsHotkeysAndWords() {
         KeyWatcher watcher;
         const Keymap keymap("us");

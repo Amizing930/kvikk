@@ -152,6 +152,8 @@ void KeyWatcher::wheel(int amount, std::deque<Event> *events) {
         events->push_back({Event::Recorded, amount > 0 ? "w 1" : "w -1"});
 }
 
+bool KeyWatcher::modifierDown() const { return modifiersOf(m_down) & ~Macro::Shift; }
+
 void KeyWatcher::reset() {
     m_down.clear();
     m_held.clear();
@@ -230,6 +232,11 @@ QString Keyboards::record(bool on) {
     }
     wake();
     return {};
+}
+
+bool Keyboards::modifierDown() const {
+    std::lock_guard lock(m_mutex);
+    return m_watcher.modifierDown();
 }
 
 bool Keyboards::needsPermission() const {

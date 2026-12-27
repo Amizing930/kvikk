@@ -28,6 +28,8 @@ public:
     // Handles a key or button and adds what happened to events. Returns whether to pass it on to the
     // desktop.
     bool key(int code, bool down, std::deque<Event> *events);
+    // Ctrl, Alt or Super is down.
+    bool modifierDown() const;
     void wheel(int amount, std::deque<Event> *events);
     // All keys are up, for example after a keyboard was unplugged.
     void reset();
@@ -63,6 +65,7 @@ public:
     Keymap keymap() const override;
     void movePointer(QPoint to) override;
     bool needsPermission() const override;
+    bool modifierDown() const override;
 
 private:
     struct Device { int file = -1; bool keyboard = false; bool grabbed = false; };

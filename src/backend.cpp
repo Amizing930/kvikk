@@ -97,10 +97,20 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
     host.changed = [this] { QMetaObject::invokeMethod(this, &Backend::refresh, Qt::QueuedConnection); };
     // m_keymap only changes while nothing plays.
     host.type = [this](const QString &text) { return Graph::typing(text, m_keymap).steps; };
-    host.look = [](const QVariantMap &values) {
+    host.modifierDown = [this] { return m_desktop && m_desktop->modifierDown(); };
+    host.look = [this](const QVariantMap &values) {
         const QRect area(values.value("x").toInt(), values.value("y").toInt(), values.value("w").toInt(), values.value("h").toInt());
-        return values.contains("color") ? Screen::findColor(area, QColor(values.value("color").toString()), values.value("tolerance").toInt())
-                                        : Screen::findText(area, values.value("text").toString());
+        const bool refused = Screen::refused();
+        const auto found = values.contains("color")
+            ? Screen::findColor(area, QColor(values.value("color").toString()), values.value("tolerance").toInt())
+            : Screen::findText(area, values.value("text").toString());
+        if (Screen::refused() != refused)
+            QMetaObject::invokeMethod(this, [this] {
+                emit changed();
+                if (Screen::refused())
+                    tell(tr("Kvikk isn't allowed to look at the screen"), tr("Open Kvikk and click Allow."));
+            }, Qt::QueuedConnection);
+        return found;
     };
     host.notify = [this](const QString &title, const QString &body) {
         if (m_live)
@@ -439,6 +449,20 @@ QString Backend::describe(const Script &script) const {
 
 bool Backend::needsPermission() const { return m_desktop && m_desktop->needsPermission(); }
 
+bool Backend::needsScreen() const { return Screen::refused(); }
+
+bool Backend::allowScreen() {
+    if (!m_live || !Screen::asks() || (m_screenAllowed && !Screen::refused()))
+        return true;
+    if (m_askingForScreen)
+        return false;
+    m_askingForScreen = true;
+    m_screenAllowed = !Screen::everything().isNull();
+    m_askingForScreen = false;
+    emit changed();
+    return m_screenAllowed;
+}
+
 void Backend::allowKeyboard() {
     // It's next to the app, both when installed in /usr and in another place.
     auto *allow = new QProcess(this);
@@ -460,6 +484,8 @@ QString Backend::problem() const {
         return tr("Kvikk isn't allowed to press keys: no access to /dev/uinput. See Install in the README");
     if (needsPermission())
         return tr("Kvikk has to read your keyboard to notice your hotkeys. If you allow it, other programs you run can read it too.");
+    if (needsScreen())
+        return tr("Kvikk isn't allowed to look at the screen, so it can't find colors or text. If Allow does nothing, turn on Screenshots for Kvikk in Settings, Apps.");
     return m_desktopProblem.isEmpty() ? QString() : tr("Hyprland refused the hotkeys: %1").arg(m_desktopProblem);
 }
 
@@ -792,7 +818,11 @@ void Backend::pick(int macro, int block, const QString &what) {
     const Entry *e = entry(macro);
     if (!e || m_countdown > 0)
         return;
-    m_pickMacro = e->id;
+    const QString id = e->id;
+    // Ask now, while this window is in front.
+    if (!allowScreen() || macroNamed(id) < 0 || m_countdown > 0)
+        return;
+    m_pickMacro = id;
     m_pickBlock = block;
     m_pickWhat = what;
     m_countdown = 3;

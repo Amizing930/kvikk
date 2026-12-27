@@ -40,6 +40,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool tutorial READ tutorial WRITE setTutorial NOTIFY tutorialChanged)
     // On desktops other than Hyprland the user has to allow reading the keyboard.
     Q_PROPERTY(bool needsPermission READ needsPermission NOTIFY changed)
+    Q_PROPERTY(bool needsScreen READ needsScreen NOTIFY changed)
     Q_PROPERTY(bool knowsApps READ knowsApps CONSTANT)
 
 public:
@@ -58,8 +59,11 @@ public:
     bool playing() const { return m_playing; }
     QString problem() const;
     bool needsPermission() const;
+    bool needsScreen() const;
     bool knowsApps() const { return !m_desktop || m_desktop->knowsApps(); }
     Q_INVOKABLE void allowKeyboard();
+    // Takes a screenshot, so the desktop asks the user. Returns whether it's allowed.
+    Q_INVOKABLE bool allowScreen();
     int countdown() const { return m_countdown; }
     int pickingBlock() const { return m_countdown > 0 ? m_pickBlock : 0; }
     int recordingBlock() const { return m_recordingBlock; }
@@ -206,6 +210,8 @@ private:
     std::chrono::steady_clock::time_point m_recordedAt;
     QString m_fileProblem;
     QString m_desktopProblem;
+    bool m_screenAllowed = false;
+    bool m_askingForScreen = false;
     std::unique_ptr<InputDevice> m_device;
     std::unique_ptr<Player> m_player;
     std::unique_ptr<Desktop> m_desktop;
