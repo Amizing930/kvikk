@@ -13,6 +13,7 @@ ones. Other desktops don't work.
 On Arch:
 
 ```sh
+sudo pacman -S --needed base-devel git
 git clone https://github.com/Amizing930/kvikk
 cd kvikk/arch
 makepkg -si
