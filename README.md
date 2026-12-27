@@ -7,8 +7,9 @@ and scrolls for you. Kvikk is Norwegian for quick.
 
 ## Install
 
-There are no downloads yet. Build the installers yourself with `bin/package`
-(needs podman), or follow the steps for building Kvikk below.
+Download the file for your system from [aava9.com/download](https://aava9.com/download)
+or from [Releases](https://github.com/Amizing930/kvikk/releases). Then open a terminal
+in the folder you saved it in:
 
 | You have | Install with |
 | --- | --- |
@@ -167,7 +168,8 @@ F1 shows all the shortcuts, and you can start the tutorial again from there.
 
 Open an issue, or [send me a message](https://aava9.com/#ask).
 
-To work on the code, `bin/build` builds it and `bin/test` runs the tests.
+To work on the code, `bin/build` builds it and `bin/test` runs the tests. `bin/package`
+makes the installers (it needs podman).
 
 ## License
 
