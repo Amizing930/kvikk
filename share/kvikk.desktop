@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kvikk
+Comment=Macros on hotkeys
+Exec=kvikk
+Icon=kvikk
+Terminal=false
+Categories=Utility;
+StartupWMClass=kvikk

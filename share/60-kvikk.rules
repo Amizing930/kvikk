@@ -1,0 +1,2 @@
+# Lets the logged-in user create a virtual keyboard and mouse.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

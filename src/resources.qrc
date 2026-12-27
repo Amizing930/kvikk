@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="MacroBlock.qml">MacroBlock.qml</file>
+        <file alias="ValueField.qml">ValueField.qml</file>
+        <file alias="ChoiceRow.qml">ChoiceRow.qml</file>
+        <file alias="Wire.qml">Wire.qml</file>
+        <file alias="PlainButton.qml">PlainButton.qml</file>
+        <file alias="OnOff.qml">OnOff.qml</file>
+        <file alias="Logo.qml">Logo.qml</file>
+        <file alias="Win.qml">Win.qml</file>
+        <file alias="fonts/mono-regular.woff2">../share/fonts/mono-regular.woff2</file>
+        <file alias="fonts/mono-bold.woff2">../share/fonts/mono-bold.woff2</file>
+        <file alias="kvikk.svg">../share/kvikk.svg</file>
+        <file alias="kvikk-small.svg">../share/kvikk-small.svg</file>
+    </qresource>
+</RCC>
