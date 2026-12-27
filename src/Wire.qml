@@ -13,7 +13,8 @@ Item {
     readonly property real rise: back ? -110 : 0
 
     Shape {
-        preferredRendererType: Shape.CurveRenderer
+        // Smoother lines, from Qt 6.6.
+        Component.onCompleted: if ("preferredRendererType" in this) this["preferredRendererType"] = Shape.CurveRenderer
         ShapePath {
             strokeColor: win.c.line
             strokeWidth: 2

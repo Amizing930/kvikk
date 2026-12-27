@@ -25,7 +25,6 @@ ColumnLayout {
         columns: root.stacked ? 1 : root.options.length
         columnSpacing: 4
         rowSpacing: 4
-        uniformCellWidths: true
         Repeater {
             model: root.options
             delegate: Rectangle {
@@ -35,6 +34,7 @@ ColumnLayout {
                 readonly property bool chosen: index === root.current
                 objectName: "choice " + modelData
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1 // all the same width
                 implicitHeight: 28
                 border.width: 2
                 color: chosen ? win.c.fg : win.c.bg

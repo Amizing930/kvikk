@@ -17,6 +17,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QWindow>
 
 #include <algorithm>
 #include <cmath>

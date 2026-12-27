@@ -11,7 +11,8 @@ Item {
     Part { x: 8 * root.unit; width: 4 * root.unit; height: 4 * root.unit }
     Part { x: 8 * root.unit; y: 8 * root.unit; width: 4 * root.unit; height: 4 * root.unit }
     Shape {
-        preferredRendererType: Shape.CurveRenderer
+        // Smoother lines, from Qt 6.6.
+        Component.onCompleted: if ("preferredRendererType" in this) this["preferredRendererType"] = Shape.CurveRenderer
         ShapePath {
             strokeColor: win.c.fg
             strokeWidth: 1.5 * root.unit
