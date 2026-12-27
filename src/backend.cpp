@@ -77,6 +77,8 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
                     slurp->deleteLater();
                 });
                 connect(slurp, &QProcess::errorOccurred, slurp, &QObject::deleteLater);
+                // slurp reads from stdin first, and would wait forever for an open pipe.
+                slurp->setStandardInputFile(QProcess::nullDevice());
                 slurp->start("slurp", m_pickWhat == "color" ? QStringList{"-p"} : QStringList());
             }
         }
