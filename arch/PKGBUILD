@@ -10,6 +10,7 @@ depends=(gcc-libs glibc hyprland libnotify libxkbcommon qt6-base qt6-declarative
          grim slurp tesseract tesseract-data-eng)
 makedepends=(cmake)
 optdepends=("tesseract-data-nor: find Norwegian text on screen")
+options=(!debug)
 
 build() {
     cmake -S "$startdir/.." -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
