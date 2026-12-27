@@ -3,7 +3,7 @@
 A macro app for Hyprland. You connect blocks, press a key, and it types, clicks
 and scrolls for you. Kvikk is Norwegian for quick.
 
-![A macro in Kvikk that types numbered photo names](docs/screenshot.png)
+![A macro in Kvikk that types numbered photo names](docs/Kvikk-screenshot.png)
 
 ## Install
 
