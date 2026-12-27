@@ -594,13 +594,6 @@ ApplicationWindow {
                         }
                     }
 
-                    Tutorial {
-                        id: tutorial
-                        Layout.fillWidth: true
-                        Layout.margins: 14
-                        visible: backend.tutorial
-                    }
-
                     Label {
                         objectName: "status"
                         Layout.fillWidth: true
@@ -615,6 +608,14 @@ ApplicationWindow {
                     }
                 }
                 }
+            }
+
+            Tutorial {
+                id: tutorial
+                Layout.fillWidth: true
+                Layout.margins: 12
+                Layout.topMargin: 6
+                visible: backend.tutorial
             }
         }
     }
@@ -685,7 +686,7 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { keys: qsTr("Drag a square end"), action: qsTr("Connect to another block, or to an earlier one to loop") },
+                    { keys: qsTr("Drag a square end"), action: qsTr("Connect to a block, or back to loop") },
                     { keys: qsTr("Drag the background"), action: qsTr("Look around") },
                     { keys: qsTr("Mouse wheel"), action: qsTr("Zoom") },
                     { keys: "1 – 9", action: qsTr("Add a block after the picked one") },
@@ -717,6 +718,7 @@ ApplicationWindow {
             PlainButton {
                 objectName: "tutorialAgain"
                 Layout.topMargin: 8
+                Layout.leftMargin: -6
                 text: qsTr("Show the tutorial")
                 onClicked: { help.close(); backend.tutorial = true; tutorial.start() }
             }
