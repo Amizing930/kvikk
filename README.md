@@ -23,21 +23,52 @@ Then open Kvikk from your launcher. To remove it, turn off
 Start at login and run `sudo pacman -R kvikk`.
 
 <details>
-<summary>Other distros</summary>
-
-Install CMake, a C++ compiler, Qt 6 (base, declarative, svg and wayland),
-libxkbcommon, libnotify, grim, slurp and tesseract with English data. Then:
+<summary>Debian and Ubuntu</summary>
 
 ```sh
+sudo apt install git cmake make g++ pkg-config qt6-base-dev qt6-declarative-dev \
+  qt6-svg-dev qt6-wayland libxkbcommon-dev libgl-dev qml6-module-qtquick-controls \
+  qml6-module-qtquick-layouts qml6-module-qtquick-shapes qml6-module-qtqml-workerscript \
+  qml6-module-qtquick-window qml6-module-qtquick-templates grim slurp tesseract-ocr libnotify-bin
+sudo apt install qt6-svg-plugins || sudo apt install libqt6svg6
+```
+
+</details>
+
+<details>
+<summary>Fedora</summary>
+
+```sh
+sudo dnf install git cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel \
+  qt6-qtsvg-devel qt6-qtwayland libxkbcommon-devel grim slurp tesseract libnotify
+```
+
+</details>
+
+<details>
+<summary>openSUSE</summary>
+
+```sh
+sudo zypper install git cmake gcc-c++ qt6-base-devel qt6-declarative-devel \
+  qt6-svg-devel qt6-quickcontrols2-devel qt6-wayland libxkbcommon-devel grim slurp \
+  tesseract-ocr tesseract-ocr-traineddata-english libnotify-tools
+```
+
+</details>
+
+On these, install the packages above and then:
+
+```sh
+git clone https://github.com/Amizing930/kvikk
+cd kvikk
 bin/build
 sudo cmake --install build --prefix /usr
 sudo udevadm control --reload
 sudo udevadm trigger /dev/uinput
 ```
 
-I've only tried it on Arch.
-
-</details>
+Kvikk builds and passes its tests on Debian 13, Ubuntu 24.04 and 26.04, Fedora and
+openSUSE Tumbleweed. I've only used it for real on Arch.
 
 ### Permissions
 
