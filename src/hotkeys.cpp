@@ -1,5 +1,7 @@
 #include "hotkeys.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 
 #include <poll.h>
@@ -205,6 +207,29 @@ QString Hotkeys::bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &trigge
                        || std::any_of(triggers.begin(), triggers.end(), [](const Trigger &trigger) { return !trigger.app.isEmpty(); });
     return evaluate(script(hotkeys) + triggerScript(triggers, keymap) + (watch ? watchScript() : QByteArray()) + (letGo ? letGoScript() : QByteArray()));
 }
+
+Keymap Hotkeys::keymap() const {
+    // With several layouts, keys land on the first one.
+    auto option = [this](const char *name) {
+        return QJsonDocument::fromJson(request(QByteArray("j/getoption input:") + name)).object().value("str").toString();
+    };
+    return Keymap(option("kb_layout").section(',', 0, 0), option("kb_variant").section(',', 0, 0), option("kb_options"));
+}
+
+void Hotkeys::movePointer(QPoint to) {
+    request("dispatch hl.dsp.cursor.move({ x = " + QByteArray::number(to.x()) + ", y = " + QByteArray::number(to.y()) + " })");
+}
+
+std::optional<QPoint> Hotkeys::pointer() const {
+    const QJsonObject at = QJsonDocument::fromJson(request("j/cursorpos")).object();
+    return at.contains("x") ? std::optional(QPoint(at.value("x").toInt(), at.value("y").toInt())) : std::nullopt;
+}
+
+QJsonArray Hotkeys::binds() const { return QJsonDocument::fromJson(request("j/binds")).array(); }
+
+QJsonArray Hotkeys::windows() const { return QJsonDocument::fromJson(request("j/clients")).array(); }
+
+void Hotkeys::focusWindow() { request("dispatch hl.dsp.focus({ window = \"class:^kvikk$\" })"); }
 
 QString Hotkeys::record(bool on) { return evaluate(recordScript(on)); }
 

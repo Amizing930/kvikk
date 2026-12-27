@@ -213,7 +213,7 @@ Win {
             id: where
             property bool choosing: false
             property var apps: []
-            visible: root.start
+            visible: root.start && (backend.knowsApps || root.info.app !== "")
             label: qsTr("Works in")
             options: [qsTr("Every app"), root.info.app ? root.info.appName : qsTr("One app")]
             current: root.info.app || choosing ? 1 : 0

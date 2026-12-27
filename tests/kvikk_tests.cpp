@@ -16,6 +16,8 @@
 
 #include "autostart.h"
 #include "backend.h"
+#include "hotkeys.h"
+#include "keyboards.h"
 #include "pattern.h"
 #include "screen.h"
 
@@ -501,6 +503,65 @@ private slots:
         QCOMPARE(waits(Block::Hotkey, {{"keys", "CTRL + F6"}, {"mode", 2}}), 0);
         QCOMPARE(waits(Block::Typed, {{"text", ";mail"}}), 0);
         QCOMPARE(waits(Block::Typed, {{"text", "mail!"}}), int(Macro::Shift));
+    }
+
+    void keyWatcherFindsHotkeysAndWords() {
+        KeyWatcher watcher;
+        const Keymap keymap("us");
+        watcher.bind({{"a1", "F6"}, {"b2", "CTRL + ALT + Escape"}, {"c3", "Page_Down"}, {"d4", "F7", "game"}}, {{"w", ";Hi"}}, keymap, true);
+        QVERIFY(watcher.wantsKeys());
+        std::deque<KeyWatcher::Event> events;
+        auto taken = [&] {
+            QString all;
+            for (const auto &event : events)
+                all += QString::number(event.kind) + QString::fromStdString(event.text) + (event.modifier ? "m" + QString::number(event.modifier) : "") + " ";
+            events.clear();
+            return all.trimmed();
+        };
+        auto tap = [&](int code) { return int(watcher.key(code, true, &events)) + int(watcher.key(code, false, &events)); };
+
+        // Hotkeys are kept from the desktop, everything else is passed on.
+        QCOMPARE(tap(KEY_F6), 0);
+        QCOMPARE(taken(), QString("0a1 1a1"));
+        QCOMPARE(tap(KEY_PAGEDOWN), 0);
+        QCOMPARE(taken(), QString("0c3 1c3"));
+        QCOMPARE(tap(KEY_F7), 2);
+        QCOMPARE(taken(), QString());
+
+        // The modifiers have to match.
+        QVERIFY(watcher.key(KEY_LEFTCTRL, true, &events));
+        QCOMPARE(tap(KEY_F6), 2);
+        QVERIFY(watcher.key(KEY_LEFTALT, true, &events));
+        QVERIFY(!watcher.key(KEY_ESC, true, &events));
+        QVERIFY(watcher.key(KEY_LEFTCTRL, false, &events));
+        QVERIFY(!watcher.key(KEY_ESC, false, &events));
+        QVERIFY(watcher.key(KEY_LEFTALT, false, &events));
+        QCOMPARE(taken(), QString("0b2 2m1 1b2 2m2"));
+
+        // A word, with a typing mistake on the way. Moving the cursor starts over.
+        auto word = [&](bool move) {
+            tap(KEY_SEMICOLON);
+            watcher.key(KEY_LEFTSHIFT, true, &events);
+            tap(KEY_H);
+            watcher.key(KEY_LEFTSHIFT, false, &events);
+            tap(KEY_U);
+            tap(KEY_BACKSPACE);
+            if (move)
+                tap(KEY_LEFT);
+            events.clear();
+            tap(KEY_I);
+        };
+        word(false);
+        QCOMPARE(taken(), QString("0w"));
+        word(true);
+        QCOMPARE(taken(), QString());
+
+        watcher.bind({}, {}, keymap, false);
+        QVERIFY(!watcher.wantsKeys());
+        watcher.record(true);
+        QCOMPARE(tap(KEY_A), 2);
+        watcher.wheel(-1, &events);
+        QCOMPARE(taken(), QString("3d 30 3u 30 3w -1"));
     }
 
     void autostartIsAService() {

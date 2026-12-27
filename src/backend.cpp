@@ -1,5 +1,8 @@
 #include "backend.h"
 
+#include "hotkeys.h"
+#include "keyboards.h"
+#include "picker.h"
 #include "screen.h"
 
 #include <QDateTime>
@@ -54,14 +57,23 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
     connect(&m_second, &QTimer::timeout, this, [this] {
         if (--m_countdown == 0) {
             m_second.stop();
-            if (m_pickWhat == "pointer") {
-                const auto place = QJsonDocument::fromJson(m_hotkeys ? m_hotkeys->request("j/cursorpos") : QByteArray()).object();
-                if (place.contains("x"))
-                    picked(QString("%1,%2 1x1").arg(place.value("x").toInt()).arg(place.value("y").toInt()));
+            if (!m_desktop) {
+                // Only in tests.
+            } else if (!m_desktop->knowsApps()) {
+                const bool drag = m_pickWhat == "area";
+                Picker::open(Screen::everything(), Screen::desktop(), drag,
+                             [this](const QRect &area, const QColor &color) { picked(area, color); });
+            } else if (m_pickWhat == "pointer") {
+                if (const auto at = m_desktop->pointer())
+                    picked(QRect(*at, QSize(1, 1)));
             } else {
                 auto *slurp = new QProcess(this);
                 connect(slurp, &QProcess::finished, this, [this, slurp] {
-                    picked(QString::fromUtf8(slurp->readAllStandardOutput()).trimmed());
+                    // slurp prints "x,y wxh", or nothing when cancelled.
+                    static const QRegularExpression place("^(-?\\d+),(-?\\d+) (\\d+)x(\\d+)$");
+                    const auto match = place.match(QString::fromUtf8(slurp->readAllStandardOutput()).trimmed());
+                    if (match.hasMatch())
+                        picked(QRect(match.captured(1).toInt(), match.captured(2).toInt(), match.captured(3).toInt(), match.captured(4).toInt()));
                     slurp->deleteLater();
                 });
                 connect(slurp, &QProcess::errorOccurred, slurp, &QObject::deleteLater);
@@ -76,9 +88,8 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
     Host host;
     host.send = [this](const Step &step) {
         if (step.type == Step::MoveTo) {
-            if (m_hotkeys)
-                m_hotkeys->request("dispatch hl.dsp.cursor.move({ x = " + QByteArray::number(step.x)
-                                   + ", y = " + QByteArray::number(step.y) + " })");
+            if (m_desktop)
+                m_desktop->movePointer({step.x, step.y});
         } else if (m_device) {
             m_device->send(step.type, step.code, step.value);
         }
@@ -105,42 +116,45 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
         return steps;
     };
     m_player = std::make_unique<Player>(std::move(host));
-    if (m_live && !Hotkeys::socketDirectory().isEmpty()) {
-        m_hotkeys = std::make_unique<Hotkeys>(
-            Hotkeys::socketDirectory(),
-            [this](const std::string &id, bool down) {
-                if (id == "stop") {
-                    if (!down)
-                        return;
-                    m_player->stopAll();
-                    QMetaObject::invokeMethod(this, [this] {
-                        stopTrying();
-                        stopRecording(true);
-                    }, Qt::QueuedConnection);
-                } else if (id == "show") {
-                    if (down)
-                        QMetaObject::invokeMethod(this, &Backend::showNext, Qt::QueuedConnection);
-                } else if (id.rfind("try-", 0) == 0) {
-                    if (down)
-                        QMetaObject::invokeMethod(this, [this, hotkey = std::atoi(id.c_str() + 4)] { tryShown(hotkey); }, Qt::QueuedConnection);
-                } else if (down) {
-                    m_player->pressed(id);
-                } else {
-                    m_player->released(id);
-                }
-            },
-            [this] {
+    if (m_live) {
+        auto pressed = [this](const std::string &id, bool down) {
+            if (id == "stop") {
+                if (!down)
+                    return;
+                m_player->stopAll();
+                QMetaObject::invokeMethod(this, [this] {
+                    stopTrying();
+                    stopRecording(true);
+                }, Qt::QueuedConnection);
+            } else if (id == "show") {
+                if (down)
+                    QMetaObject::invokeMethod(this, &Backend::showNext, Qt::QueuedConnection);
+            } else if (id.rfind("try-", 0) == 0) {
+                if (down)
+                    QMetaObject::invokeMethod(this, [this, hotkey = std::atoi(id.c_str() + 4)] { tryShown(hotkey); }, Qt::QueuedConnection);
+            } else if (down) {
+                m_player->pressed(id);
+            } else {
+                m_player->released(id);
+            }
+        };
+        auto recorder = [this](const std::string &event) { recorded(event); };
+        auto letGo = [this](int modifier) { m_player->letGo(modifier); };
+        if (Hotkeys::socketDirectory().isEmpty()) {
+            m_desktop = std::make_unique<Keyboards>(pressed, recorder, letGo);
+        } else {
+            auto reloaded = [this] {
                 QMetaObject::invokeMethod(this, [this] {
                     // Typing reads the keymap, so stop everything before replacing it.
                     m_player->setMacros({});
-                    loadKeymap();
+                    m_keymap = m_desktop->keymap();
                     apply();
                 }, Qt::QueuedConnection);
-            },
-            [this](const std::string &event) { recorded(event); },
-            [this](int modifier) { m_player->letGo(modifier); },
-            [this](const std::string &id) { m_player->left(id); });
-        loadKeymap();
+            };
+            m_desktop = std::make_unique<Hotkeys>(Hotkeys::socketDirectory(), pressed, reloaded, recorder, letGo,
+                                                  [this](const std::string &id) { m_player->left(id); });
+        }
+        m_keymap = m_desktop->keymap();
     }
     load();
     apply();
@@ -152,26 +166,16 @@ Backend::~Backend() {
     // The player and the hotkeys call each other. Without macros the player starts nothing new, so
     // the hotkeys can go first.
     m_player->setMacros({});
-    if (m_hotkeys) {
-        m_hotkeys->record(false);
-        m_hotkeys->bind({});
+    if (m_desktop) {
+        m_desktop->record(false);
+        m_desktop->bind({});
     }
-    m_hotkeys.reset();
+    m_desktop.reset();
     m_player.reset();
 }
 
 QString Backend::defaultFile() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/kvikk/macros.json";
-}
-
-void Backend::loadKeymap() {
-    auto option = [this](const char *name) {
-        const auto answer = QJsonDocument::fromJson(m_hotkeys->request(QByteArray("j/getoption input:") + name));
-        return answer.object().value("str").toString();
-    };
-    // With several layouts, keys land on the first one.
-    m_keymap = Keymap(option("kb_layout").section(',', 0, 0), option("kb_variant").section(',', 0, 0),
-                      option("kb_options"));
 }
 
 void Backend::load() {
@@ -238,7 +242,7 @@ void Backend::bindHotkeys() {
     // bound.
     if (m_recordingBlock) {
         m_player->setMacros({});
-        if (!m_hotkeys)
+        if (!m_desktop)
             return;
         QList<Hotkey> wanted{{"stop", stopKeys}};
         if (m_showing)
@@ -249,15 +253,15 @@ void Backend::bindHotkeys() {
             if (block.type == Block::Hotkey && Hotkeys::validKeys(block.values.value("keys").toString())
                 && !typingKey(block.values.value("keys").toString()))
                 wanted << Hotkey{"try-" + QString::number(block.id), block.values.value("keys").toString()};
-        m_hyprlandProblem = m_hotkeys->bind(wanted);
+        m_desktopProblem = m_desktop->bind(wanted);
         if (m_showing != 1)
-            m_hyprlandProblem = m_hotkeys->record(true);
+            m_desktopProblem = m_desktop->record(true);
         return;
     }
-    if (m_hotkeys) {
+    if (m_desktop) {
         // Remove ours first, so that only the user's own binds are listed.
-        m_hyprlandProblem = m_hotkeys->bind({});
-        m_desktopBinds = QJsonDocument::fromJson(m_hotkeys->request("j/binds")).array();
+        m_desktopProblem = m_desktop->bind({});
+        m_desktopBinds = m_desktop->binds();
     }
     m_stopBound = false;
     std::map<std::string, Macro> playable;
@@ -293,10 +297,10 @@ void Backend::bindHotkeys() {
     for (const QScreen *screen : QGuiApplication::screens())
         m_screen |= screen->geometry();
     m_player->setMacros(std::move(playable));
-    if (m_hotkeys && !(wanted.isEmpty() && triggers.isEmpty())) {
+    if (m_desktop && !(wanted.isEmpty() && triggers.isEmpty())) {
         wanted << Hotkey{"stop", stopKeys};
         m_stopBound = true;
-        m_hyprlandProblem = m_hotkeys->bind(wanted, triggers, m_keymap, waits);
+        m_desktopProblem = m_desktop->bind(wanted, triggers, m_keymap, waits);
     }
 }
 
@@ -399,6 +403,8 @@ QString Backend::blockProblem(int macro, const Block &block) const {
     const QString keys = block.values.value("keys").toString();
     if (keys.isEmpty())
         return tr("Choose a hotkey");
+    if (!block.values.value("app").toString().isEmpty() && m_desktop && !m_desktop->knowsApps())
+        return tr("One app only works on Hyprland");
     if (!Hotkeys::validKeys(keys))
         return tr("There is no key called \"%1\"").arg(keys);
     if (const QString problem = hotkeyProblem(macro, block.id, keys, block.values.value("app").toString()); !problem.isEmpty())
@@ -431,6 +437,20 @@ QString Backend::describe(const Script &script) const {
     return {};
 }
 
+bool Backend::needsPermission() const { return m_desktop && m_desktop->needsPermission(); }
+
+void Backend::allowKeyboard() {
+    // It's next to the app, both when installed in /usr and in another place.
+    auto *allow = new QProcess(this);
+    connect(allow, &QProcess::finished, this, [this, allow] {
+        allow->deleteLater();
+        // It takes a moment before the keyboards can be opened.
+        QTimer::singleShot(1500, this, &Backend::apply);
+    });
+    connect(allow, &QProcess::errorOccurred, allow, &QObject::deleteLater);
+    allow->start("pkexec", {QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../lib/kvikk/allow-keyboard")});
+}
+
 QString Backend::problem() const {
     if (!m_fileProblem.isEmpty())
         return tr("There is a problem with this file: %1").arg(m_fileProblem);
@@ -438,9 +458,9 @@ QString Backend::problem() const {
         return {};
     if (!m_device || !m_device->valid())
         return tr("Kvikk isn't allowed to press keys: no access to /dev/uinput. See Install in the README");
-    if (!m_hotkeys)
-        return tr("Hotkeys need Hyprland, which isn't running");
-    return m_hyprlandProblem.isEmpty() ? QString() : tr("Hyprland refused the hotkeys: %1").arg(m_hyprlandProblem);
+    if (needsPermission())
+        return tr("Kvikk has to read your keyboard to notice your hotkeys. If you allow it, other programs you run can read it too.");
+    return m_desktopProblem.isEmpty() ? QString() : tr("Hyprland refused the hotkeys: %1").arg(m_desktopProblem);
 }
 
 void Backend::setOn(bool on) {
@@ -670,7 +690,7 @@ QString Backend::appName(const QString &app, const QString &title) {
 }
 
 QVariantList Backend::openApps() const {
-    const QJsonArray windows = QJsonDocument::fromJson(m_hotkeys ? m_hotkeys->request("j/clients") : QByteArray()).array();
+    const QJsonArray windows = m_desktop ? m_desktop->windows() : QJsonArray();
     QMap<QString, QString> names;
     for (const QJsonValue &window : windows) {
         const QString app = window["class"].toString();
@@ -787,19 +807,18 @@ int Backend::macroNamed(const QString &id) const {
     return -1;
 }
 
-// slurp prints "x,y wxh", or nothing when cancelled.
-void Backend::picked(const QString &answer) {
-    static const QRegularExpression place("^(-?\\d+),(-?\\d+) (\\d+)x(\\d+)$");
-    const auto match = place.match(answer);
+void Backend::picked(QRect area, QColor color) {
     const int macro = macroNamed(m_pickMacro);
-    if (!match.hasMatch() || macro < 0)
+    if (macro < 0)
         return;
-    QRect area(match.captured(1).toInt(), match.captured(2).toInt(), match.captured(3).toInt(), match.captured(4).toInt());
     if (m_pickWhat == "color") {
-        const QImage pixel = Screen::grab(QRect(area.topLeft(), QSize(1, 1)));
-        if (pixel.isNull())
-            return;
-        setValue(macro, m_pickBlock, "color", pixel.pixelColor(0, 0).name());
+        if (!color.isValid()) {
+            const QImage pixel = Screen::grab(QRect(area.topLeft(), QSize(1, 1)));
+            if (pixel.isNull())
+                return;
+            color = pixel.pixelColor(0, 0);
+        }
+        setValue(macro, m_pickBlock, "color", color.name());
         // Search a small area around the pixel, unless an area is already set.
         const Block *block = find(m_macros[macro], m_pickBlock);
         if (!block || block->values.value("w").toInt() > 0)
@@ -827,7 +846,7 @@ QStringList Backend::takeEvents() {
 
 void Backend::startRecording(int macro, int block) {
     const Entry *e = entry(macro);
-    if (!e || m_recordingBlock || !m_hotkeys)
+    if (!e || m_recordingBlock || !m_desktop)
         return;
     m_player->stopAll();
     m_recordingMacro = e->id;
@@ -839,7 +858,7 @@ void Backend::startRecording(int macro, int block) {
 
 void Backend::startShowing(int macro, int block) {
     const Entry *e = entry(macro);
-    if (!e || m_recordingBlock || (m_live && !m_hotkeys))
+    if (!e || m_recordingBlock || (m_live && !m_desktop))
         return;
     m_recordingMacro = e->id;
     m_recordingBlock = block;
@@ -859,8 +878,8 @@ void Backend::showNext() {
     if (m_showing == 1) {
         beginEvents();
         m_showing = 2;
-        if (m_hotkeys)
-            m_hyprlandProblem = m_hotkeys->record(true);
+        if (m_desktop)
+            m_desktopProblem = m_desktop->record(true);
         tell(tr("Kvikk is watching"), tr("Do it once, then press %1.").arg("Ctrl+Alt+Enter"));
     } else {
         const QString events = trimRecording(takeEvents(), true).join(';');
@@ -921,8 +940,8 @@ void Backend::cancelShowing() {
     m_showing = 0;
     m_recordingBlock = 0;
     takeEvents();
-    if (m_hotkeys)
-        m_hyprlandProblem = m_hotkeys->record(false);
+    if (m_desktop)
+        m_desktopProblem = m_desktop->record(false);
     apply();
     emit recordingChanged();
 }
@@ -961,9 +980,12 @@ void Backend::recorded(const std::string &event) {
     if (!m_recordingBlock)
         return;
     // Clicks are saved with their position. Mouse buttons are 272 and up.
-    QByteArray at;
+    std::optional<QPoint> at;
     if ((event[0] == 'd' || event[0] == 'u') && event.size() == 5 && event.compare(2, 2, "27") == 0)
-        at = m_hotkeys->request("cursorpos").trimmed();
+        at = m_desktop->pointer();
+    // Without positions, a click can't be carried on with.
+    if (event[0] != 'w' && event.size() == 5 && event.compare(2, 2, "27") == 0 && !at && m_showing)
+        return;
     std::lock_guard lock(m_recordMutex);
     if (m_record.size() >= 20000)
         return;
@@ -971,9 +993,8 @@ void Backend::recorded(const std::string &event) {
     // No wait before the first event.
     qint64 ms = m_record.isEmpty() ? 0 : std::chrono::duration_cast<std::chrono::milliseconds>(now - m_recordedAt).count();
     m_recordedAt = now;
-    const QList<QByteArray> place = at.split(',');
-    if (place.size() == 2) {
-        m_record << QString("%1 m %2 %3").arg(ms).arg(place[0].trimmed().toInt()).arg(place[1].trimmed().toInt());
+    if (at) {
+        m_record << QString("%1 m %2 %3").arg(ms).arg(at->x()).arg(at->y());
         ms = 0;
     }
     m_record << QString::number(ms) + " " + QString::fromStdString(event);
@@ -987,7 +1008,7 @@ void Backend::stopRecording(bool byKeys) {
         return;
     }
     const int block = m_recordingBlock.exchange(0);
-    m_hyprlandProblem = m_hotkeys ? m_hotkeys->record(false) : QString();
+    m_desktopProblem = m_desktop ? m_desktop->record(false) : QString();
     const QStringList events = takeEvents();
     setValue(macroNamed(m_recordingMacro), block, "events", trimRecording(events, byKeys).join(';'));
     m_playersChanged = true;
@@ -1076,8 +1097,8 @@ void Backend::tryIt(int macro) {
     m_trying = e->id;
     m_tryLeft = 3;
     // Without active hotkeys the stop keys aren't bound yet.
-    if (m_hotkeys && !m_stopBound) {
-        m_hyprlandProblem = m_hotkeys->bind({{"stop", stopKeys}});
+    if (m_desktop && !m_stopBound) {
+        m_desktopProblem = m_desktop->bind({{"stop", stopKeys}});
         m_stopBound = true;
     }
     windowInFront(QGuiApplication::focusWindow());
@@ -1119,10 +1140,10 @@ void Backend::windowClosed() {
     m_toldBackground = true;
     m_pending.start();
     QProcess::startDetached("notify-send", {"-a", "Kvikk", "-i", "kvikk", "--", tr("Kvikk is still running"),
-                                            tr("Your macros keep working. Quit from its icon in the bar, or with Ctrl+Q.")});
+                                            tr("Your macros keep working. To quit, open Kvikk again and press Ctrl+Q.")});
 }
 
 void Backend::focusWindow() {
-    if (m_hotkeys)
-        m_hotkeys->request("dispatch hl.dsp.focus({ window = \"class:^kvikk$\" })");
+    if (m_desktop)
+        m_desktop->focusWindow();
 }

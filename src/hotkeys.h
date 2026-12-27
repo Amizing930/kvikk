@@ -7,27 +7,12 @@
 #include <functional>
 #include <thread>
 
-#include "script.h"
-
-struct Hotkey {
-    QString id;   // letters and digits only
-    QString keys; // "CTRL + F6"
-    // Window class it works in, or empty for all. Beats a hotkey with the same keys that works
-    // everywhere.
-    QString app = {};
-};
-
-// A word that starts a macro when typed.
-struct Trigger {
-    QString id;
-    QString text;
-    QString app = {};
-};
+#include "desktop.h"
 
 // Global hotkeys through Hyprland's sockets. Hyprland sends an event for each bind, and a separate
 // thread reads them so a busy window doesn't delay macros. The config files are never changed.
 // Binds are lost when Hyprland reloads, so they have to be made again.
-class Hotkeys {
+class Hotkeys : public Desktop {
 public:
     // These are all called on the listening thread.
     using Pressed = std::function<void(const std::string &id, bool down)>;
@@ -41,13 +26,18 @@ public:
     using Recorded = std::function<void(const std::string &event)>;
 
     Hotkeys(const QString &directory, Pressed pressed, Reloaded reloaded, Recorded recorded = {}, LetGo letGo = {}, Left left = {});
-    ~Hotkeys();
+    ~Hotkeys() override;
 
     static QString socketDirectory();
-    // Replaces all hotkeys and triggers. Returns Hyprland's error, or empty.
-    QString bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers = {}, const Keymap &keymap = Keymap(), bool letGo = false);
-    // Reports every key and button. They still work as normal.
-    QString record(bool on);
+    QString bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers = {}, const Keymap &keymap = Keymap(), bool letGo = false) override;
+    QString record(bool on) override;
+    Keymap keymap() const override;
+    void movePointer(QPoint to) override;
+    std::optional<QPoint> pointer() const override;
+    QJsonArray binds() const override;
+    QJsonArray windows() const override;
+    bool knowsApps() const override { return true; }
+    void focusWindow() override;
     // Sends one request to Hyprland and returns the answer.
     QByteArray request(const QByteArray &command) const;
 

@@ -3,8 +3,8 @@
 #include <QObject>
 #include <QString>
 
-// Start at login, with a systemd user service. Hyprland on its own doesn't read
-// ~/.config/autostart, which older versions of Kvikk used.
+// Start at login. Uses a systemd user service on Hyprland, which doesn't read ~/.config/autostart on
+// its own, and a file in there on other desktops.
 class Autostart : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool on READ on WRITE setOn NOTIFY changed)
@@ -22,5 +22,6 @@ signals:
 private:
     QString m_file;
     QString m_link;
-    QString m_old;
+    QString m_desktopFile;
+    bool m_service = true;
 };

@@ -1,0 +1,11 @@
+post_install() {
+    modprobe uinput 2>/dev/null || true
+    udevadm trigger /dev/uinput 2>/dev/null || true
+}
+
+post_remove() {
+    # Made by allow-keyboard.
+    rm -f /etc/udev/rules.d/61-kvikk-keyboard.rules
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger --subsystem-match=input --action=change 2>/dev/null || true
+}

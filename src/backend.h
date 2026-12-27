@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QJsonArray>
 #include <QObject>
 #include <QRect>
@@ -12,7 +13,7 @@
 #include <mutex>
 
 #include "graph.h"
-#include "hotkeys.h"
+#include "desktop.h"
 #include "pattern.h"
 #include "player.h"
 #include "script.h"
@@ -37,6 +38,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString look READ look WRITE setLook NOTIFY lookChanged)
     // Show the tutorial. On until it's done or skipped, but only for new users.
     Q_PROPERTY(bool tutorial READ tutorial WRITE setTutorial NOTIFY tutorialChanged)
+    // On desktops other than Hyprland the user has to allow reading the keyboard.
+    Q_PROPERTY(bool needsPermission READ needsPermission NOTIFY changed)
+    Q_PROPERTY(bool knowsApps READ knowsApps CONSTANT)
 
 public:
     static constexpr const char *stopKeys = "CTRL + ALT + Escape";
@@ -53,6 +57,9 @@ public:
     void setOn(bool on);
     bool playing() const { return m_playing; }
     QString problem() const;
+    bool needsPermission() const;
+    bool knowsApps() const { return !m_desktop || m_desktop->knowsApps(); }
+    Q_INVOKABLE void allowKeyboard();
     int countdown() const { return m_countdown; }
     int pickingBlock() const { return m_countdown > 0 ? m_pickBlock : 0; }
     int recordingBlock() const { return m_recordingBlock; }
@@ -146,12 +153,11 @@ private:
     void save();
     void apply();
     void bindHotkeys();
-    void loadKeymap();
     void refresh();
     // Saves an undo step. Edits in a row with the same name share one.
     void remember(Entry &entry, const QString &edit = {});
     void edited();
-    void picked(const QString &answer);
+    void picked(QRect area, QColor color = QColor());
     int macroNamed(const QString &id) const;
     bool compileTrial(const Entry &entry, Macro *macro) const;
     void beginEvents();
@@ -199,8 +205,8 @@ private:
     QStringList m_record;
     std::chrono::steady_clock::time_point m_recordedAt;
     QString m_fileProblem;
-    QString m_hyprlandProblem;
+    QString m_desktopProblem;
     std::unique_ptr<InputDevice> m_device;
     std::unique_ptr<Player> m_player;
-    std::unique_ptr<Hotkeys> m_hotkeys;
+    std::unique_ptr<Desktop> m_desktop;
 };

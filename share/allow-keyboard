@@ -1,0 +1,18 @@
+#!/bin/sh
+# Lets the logged-in user read the keyboard and mouse, for hotkeys outside of Hyprland.
+# Run it with "remove" to take that away again.
+set -e
+rule=/etc/udev/rules.d/61-kvikk-keyboard.rules
+if [ "$1" = remove ]; then
+    rm -f "$rule"
+else
+    cat > "$rule" <<'EOF'
+# Made by Kvikk when you clicked Allow.
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_KEY}=="1", TAG+="uaccess"
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"
+EOF
+fi
+udevadm control --reload
+udevadm trigger --subsystem-match=input --action=change
+udevadm settle

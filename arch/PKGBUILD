@@ -1,16 +1,18 @@
 # Builds the copy of Kvikk this file is in: run makepkg -si here.
 pkgname=kvikk
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Macros on hotkeys for Hyprland, made of connected blocks"
+pkgdesc="Macros on hotkeys, made of connected blocks"
 arch=(x86_64 aarch64)
 url="https://github.com/Amizing930/kvikk"
 license=(PolyForm-Noncommercial-1.0.0 MIT OFL-1.1)
-depends=(gcc-libs glibc hyprland libnotify libxkbcommon qt6-base qt6-declarative qt6-svg
-         grim slurp tesseract tesseract-data-eng)
+depends=(gcc-libs glibc libnotify libxkbcommon polkit qt6-base qt6-declarative qt6-svg tesseract tesseract-data-eng)
 makedepends=(cmake)
-optdepends=("tesseract-data-nor: find Norwegian text on screen")
+optdepends=("grim: find colors and text on Hyprland"
+            "slurp: pick spots on Hyprland"
+            "tesseract-data-nor: find Norwegian text on screen")
 options=(!debug)
+install=kvikk.install
 
 build() {
     cmake -S "$startdir/.." -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr

@@ -1,12 +1,26 @@
 #include "screen.h"
 
 #include <QBuffer>
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusUnixFileDescriptor>
+#include <QEventLoop>
 #include <QFile>
+#include <QGuiApplication>
 #include <QMap>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScreen>
+#include <QTimer>
+#include <QUrl>
+#include <QUuid>
 
 #include <cstdlib>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace {
 
@@ -29,6 +43,34 @@ QByteArray run(const QString &program, const QStringList &arguments, const QByte
     return process.readAllStandardOutput();
 }
 
+// KWin sends the pixels through a pipe. It only does this for apps that ask for it in their desktop
+// file.
+QImage fromKWin(const QRect &area) {
+    int ends[2];
+    if (pipe2(ends, O_CLOEXEC) != 0)
+        return {};
+    auto call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2", "CaptureArea");
+    call << area.x() << area.y() << uint(area.width()) << uint(area.height()) << QVariantMap{{"native-resolution", true}}
+         << QVariant::fromValue(QDBusUnixFileDescriptor(ends[1]));
+    close(ends[1]);
+    const QDBusMessage answer = QDBusConnection::sessionBus().call(call, QDBus::Block, 3000);
+    call = {};
+    QImage image;
+    if (answer.type() == QDBusMessage::ReplyMessage) {
+        const auto about = qdbus_cast<QVariantMap>(answer.arguments().value(0));
+        const int stride = about.value("stride").toInt(), height = about.value("height").toInt();
+        QByteArray pixels;
+        char buffer[65536];
+        for (ssize_t n; pixels.size() < qsizetype(stride) * height && (n = read(ends[0], buffer, sizeof buffer)) > 0;)
+            pixels.append(buffer, n);
+        if (stride > 0 && pixels.size() == qsizetype(stride) * height)
+            image = QImage(reinterpret_cast<const uchar *>(pixels.constData()), about.value("width").toInt(), height, stride,
+                           QImage::Format(about.value("format").toInt())).convertToFormat(QImage::Format_RGB32);
+    }
+    close(ends[0]);
+    return image;
+}
+
 QPoint onScreen(const QRect &area, const QSize &image, QPointF at) {
     return {area.x() + int(at.x() * area.width() / image.width()), area.y() + int(at.y() * area.height() / image.height())};
 }
@@ -38,8 +80,58 @@ QPoint onScreen(const QRect &area, const QSize &image, QPointF at) {
 QImage Screen::grab(const QRect &area) {
     if (area.isEmpty())
         return {};
+    if (!qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")) {
+        if (qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper().contains("KDE"))
+            return fromKWin(area);
+        const QRect all = desktop();
+        const QImage image = fromPortal(3000);
+        const double scale = double(image.width()) / qMax(1, all.width());
+        const QRectF part((area.x() - all.x()) * scale, (area.y() - all.y()) * scale, area.width() * scale, area.height() * scale);
+        return image.isNull() ? image : image.copy(part.toAlignedRect());
+    }
     const QString place = QString("%1,%2 %3x%4").arg(area.x()).arg(area.y()).arg(area.width()).arg(area.height());
     return QImage::fromData(run("grim", {"-g", place, "-t", "ppm", "-"}), "PPM").convertToFormat(QImage::Format_RGB32);
+}
+
+QRect Screen::desktop() {
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    return screen ? screen->virtualGeometry() : QRect();
+}
+
+QImage Screen::everything() {
+    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper().contains("KDE"))
+        return fromPortal(60000); // time to answer the question GNOME asks the first time
+    return grab(desktop());
+}
+
+QImage Screen::fromPortal(int timeout) {
+    PortalAnswer answer;
+    QEventLoop loop;
+    QObject::connect(&answer, &PortalAnswer::arrived, &loop, &QEventLoop::quit);
+    QTimer::singleShot(timeout, &loop, &QEventLoop::quit);
+    auto bus = QDBusConnection::sessionBus();
+    const QString token = "kvikk" + QUuid::createUuid().toString(QUuid::Id128);
+    const QString path = "/org/freedesktop/portal/desktop/request/" + bus.baseService().mid(1).replace('.', '_') + "/" + token;
+    // Listen first, because the answer can come before the call returns.
+    bus.connect("org.freedesktop.portal.Desktop", path, "org.freedesktop.portal.Request", "Response", &answer, SLOT(response(uint,QVariantMap)));
+    auto call = QDBusMessage::createMethodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                                               "org.freedesktop.portal.Screenshot", "Screenshot");
+    call << QString() << QVariantMap{{"handle_token", token}, {"interactive", false}};
+    if (!bus.send(call))
+        return {};
+    loop.exec();
+    if (answer.file.isEmpty())
+        return {};
+    // The portal saves a file every time, so remove it again.
+    const QImage image = QImage(answer.file).convertToFormat(QImage::Format_RGB32);
+    QFile::remove(answer.file);
+    return image;
+}
+
+void PortalAnswer::response(uint result, const QVariantMap &results) {
+    if (result == 0)
+        file = QUrl(results.value("uri").toString()).toLocalFile();
+    emit arrived();
 }
 
 std::optional<QPointF> Screen::colorIn(const QImage &image, const QColor &color, int tolerance) {

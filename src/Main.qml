@@ -260,6 +260,15 @@ ApplicationWindow {
                 color: win.c.bg
                 background: Rectangle { color: win.c.fg }
             }
+            PlainButton {
+                objectName: "allowKeyboard"
+                Layout.leftMargin: 12
+                Layout.bottomMargin: 18
+                visible: backend.needsPermission
+                filled: true
+                text: qsTr("Allow")
+                onClicked: backend.allowKeyboard()
+            }
 
             RowLayout {
                 Layout.fillWidth: true

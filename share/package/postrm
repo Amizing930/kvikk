@@ -1,0 +1,10 @@
+#!/bin/sh
+# Not when updating: then rpm says 1 and dpkg says upgrade.
+case "$1" in
+remove | purge | 0)
+    # Made by allow-keyboard.
+    rm -f /etc/udev/rules.d/61-kvikk-keyboard.rules
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger --subsystem-match=input --action=change 2>/dev/null || true
+    ;;
+esac

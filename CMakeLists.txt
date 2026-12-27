@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(kvikk LANGUAGES CXX)
+project(kvikk VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,3 +39,26 @@ install(FILES share/kvikk.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor
 install(FILES LICENSE LICENSE-omarchy share/fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kvikk)
 # udev only reads this from /usr/lib. The README has the steps for other prefixes.
 install(FILES share/60-kvikk.rules DESTINATION lib/udev/rules.d)
+install(PROGRAMS share/allow-keyboard DESTINATION lib/kvikk)
+
+# cpack -G DEB or cpack -G RPM, see bin/package.
+set(CPACK_PACKAGE_CONTACT "AAV <https://aava9.com>")
+set(CPACK_PACKAGE_VENDOR "AAV")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Macros on hotkeys, made of connected blocks")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/Amizing930/kvikk")
+set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+set(CPACK_STRIP_FILES ON)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_DEBIAN_PACKAGE_SECTION utils)
+# Written by hand, because Debian and newer Ubuntus name the Qt packages differently.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6 (>= 2.38), libstdc++6 (>= 13), libxkbcommon0, libqt6core6t64 (>= 6.4) | libqt6core6 (>= 6.4), libqt6dbus6t64 | libqt6dbus6, libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6widgets6t64 | libqt6widgets6, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qt6-svg-plugins | libqt6svg6, qt6-wayland, libnotify-bin, tesseract-ocr, pkexec | policykit-1")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "grim, slurp")
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA ${CMAKE_SOURCE_DIR}/share/package/postinst ${CMAKE_SOURCE_DIR}/share/package/postrm)
+set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+set(CPACK_RPM_PACKAGE_LICENSE "PolyForm-Noncommercial-1.0.0 AND MIT AND OFL-1.1")
+set(CPACK_RPM_PACKAGE_REQUIRES "(qt6-qtdeclarative or qt6-declarative-imports), (qt6-qtsvg or qt6-svg), (qt6-qtwayland or qt6-wayland), (libnotify or libnotify-tools), (tesseract or tesseract-ocr), (polkit or pkexec)")
+set(CPACK_RPM_PACKAGE_SUGGESTS "grim, slurp")
+set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE ${CMAKE_SOURCE_DIR}/share/package/postinst)
+set(CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE ${CMAKE_SOURCE_DIR}/share/package/postrm)
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION /usr/lib/udev /usr/lib/udev/rules.d /usr/share/icons /usr/share/icons/hicolor /usr/share/icons/hicolor/scalable /usr/share/icons/hicolor/scalable/apps /usr/share/applications /usr/share/licenses)
+include(CPack)

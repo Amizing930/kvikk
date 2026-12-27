@@ -7,3 +7,4 @@ Icon=kvikk
 Terminal=false
 Categories=Utility;
 StartupWMClass=kvikk
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2

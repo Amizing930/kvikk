@@ -1,0 +1,99 @@
+#pragma once
+
+#include <QHash>
+#include <QSet>
+
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "desktop.h"
+
+// Decides what each key press does. Has no devices of its own, so it can be tested.
+class KeyWatcher {
+public:
+    struct Event {
+        enum Kind { Pressed, Released, LetGo, Recorded } kind;
+        std::string text;
+        int modifier = 0;
+    };
+
+    void bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers, const Keymap &keymap, bool letGo);
+    void record(bool on) { m_recording = on; }
+    bool wantsKeys() const { return !m_hotkeys.isEmpty() || !m_triggers.isEmpty() || m_recording; }
+    // Handles a key or button and adds what happened to events. Returns whether to pass it on to the
+    // desktop.
+    bool key(int code, bool down, std::deque<Event> *events);
+    void wheel(int amount, std::deque<Event> *events);
+    // All keys are up, for example after a keyboard was unplugged.
+    void reset();
+
+private:
+    struct Bound { int code; int modifiers; std::string id; };
+
+    void typed(int code, std::deque<Event> *events);
+
+    QList<Bound> m_hotkeys;
+    QList<Trigger> m_triggers;
+    QHash<QPair<int, bool>, QString> m_letters;
+    QString m_last;
+    QSet<int> m_down;
+    std::map<int, std::string> m_held; // hotkeys that are down, by key code
+    bool m_letGo = false;
+    bool m_recording = false;
+};
+
+// Hotkeys on desktops that don't have them for apps, like GNOME and KDE. Takes over the keyboards in
+// /dev/input and passes every key on through a virtual one, except the hotkeys.
+class Keyboards : public Desktop {
+public:
+    using Pressed = std::function<void(const std::string &id, bool down)>;
+    using Recorded = std::function<void(const std::string &event)>;
+    using LetGo = std::function<void(int modifier)>;
+
+    Keyboards(Pressed pressed, Recorded recorded, LetGo letGo);
+    ~Keyboards() override;
+
+    QString bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers, const Keymap &keymap, bool letGo) override;
+    QString record(bool on) override;
+    Keymap keymap() const override;
+    void movePointer(QPoint to) override;
+    bool needsPermission() const override;
+
+private:
+    struct Device { int file = -1; bool keyboard = false; bool grabbed = false; };
+
+    void listen();
+    void report();
+    void scan();
+    void grab();
+    void readFrom(Device &device);
+    void readLights();
+    void wake();
+
+    Pressed m_pressed;
+    Recorded m_recorded;
+    LetGo m_letGo;
+
+    // Only used by the listening thread.
+    std::map<std::string, Device> m_devices;
+
+    mutable std::mutex m_mutex; // for the next four
+    KeyWatcher m_watcher;
+    std::deque<KeyWatcher::Event> m_events;
+    bool m_quitting = false;
+    bool m_denied = false;
+    std::condition_variable m_more;
+
+    int m_keys = -1;    // virtual keyboard
+    int m_pointer = -1; // virtual pointer with absolute positions
+    int m_wake = -1;
+    int m_changes = -1; // inotify
+    std::thread m_listener;
+    // Macros start from their own thread. If one is slow, the keyboard still works.
+    std::thread m_reporter;
+};
