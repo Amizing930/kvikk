@@ -4,6 +4,7 @@
         <file alias="MacroBlock.qml">MacroBlock.qml</file>
         <file alias="ValueField.qml">ValueField.qml</file>
         <file alias="ChoiceRow.qml">ChoiceRow.qml</file>
+        <file alias="Tutorial.qml">Tutorial.qml</file>
         <file alias="Wire.qml">Wire.qml</file>
         <file alias="PlainButton.qml">PlainButton.qml</file>
         <file alias="OnOff.qml">OnOff.qml</file>

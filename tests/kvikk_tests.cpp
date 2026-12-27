@@ -503,17 +503,21 @@ private slots:
         QCOMPARE(waits(Block::Typed, {{"text", "mail!"}}), int(Macro::Shift));
     }
 
-    void autostartIsAFile() {
+    void autostartIsAService() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/autostart/kvikk.desktop";
+        const QString path = dir.path() + "/user/kvikk.service";
+        const QString link = dir.path() + "/user/graphical-session.target.wants/kvikk.service";
         Autostart autostart(path);
         QVERIFY(!autostart.on());
         autostart.setOn(true);
         QFile file(path);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QVERIFY(file.readAll().contains("\" --background\n"));
+        QCOMPARE(QFileInfo(link).canonicalFilePath(), QFileInfo(path).canonicalFilePath());
+        QVERIFY(autostart.on());
         autostart.setOn(false);
         QVERIFY(!QFile::exists(path));
+        QVERIFY(!QFileInfo(link).isSymLink());
     }
 
     void patternCountsOn() {
@@ -764,7 +768,7 @@ private slots:
                 warnings << error.toString();
         });
         engine.rootContext()->setContextProperty("backend", &backend);
-        Autostart autostart(dir.path() + "/autostart/kvikk.desktop");
+        Autostart autostart(dir.path() + "/user/kvikk.service");
         engine.rootContext()->setContextProperty("autostart", &autostart);
         engine.rootContext()->setContextProperty("startHidden", false);
         engine.load(QUrl("qrc:/Main.qml"));
@@ -775,6 +779,8 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
+        QVERIFY(backend.tutorial());
+        backend.setTutorial(false);
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
         QCOMPARE(backend.macros().size(), 1);
         auto middle = [&](const QString &name) {
@@ -894,6 +900,78 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void tutorialMakesAMacro() {
+        QTemporaryDir dir;
+        const QString file = dir.path() + "/macros.json";
+        Backend backend(file, false);
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        Autostart autostart(dir.path() + "/user/kvikk.service");
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("autostart", &autostart);
+        engine.rootContext()->setContextProperty("startHidden", false);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto find = [&](const QString &name) { return item(window->contentItem(), name); };
+        auto click = [&](const QString &name) {
+            QTest::qWait(50); // the layout has to settle first
+            auto *target = find(name);
+            QVERIFY2(target && target->isVisible(), qPrintable(name));
+            QTest::mouseClick(window, Qt::LeftButton, {}, target->mapToScene(QPointF(target->width() / 2, target->height() / 2)).toPoint());
+        };
+        auto says = [&](const QString &text) { return find("tutorialText")->property("text").toString().contains(text); };
+
+        QVERIFY(says("New to Kvikk"));
+        click("tutorialNext");
+        QVERIFY(says("New macro"));
+        click("addButton");
+        QVERIFY(says("Choose a hotkey"));
+        click("record 1");
+        QTest::keyClick(window, Qt::Key_A);
+        QVERIFY(says("normal typing"));
+        click("record 1");
+        QTest::keyClick(window, Qt::Key_F6);
+        QVERIFY(says("Click text"));
+        click("add text");
+        QVERIFY(says("write something"));
+        QVERIFY(!find("tutorialNext")->isEnabled());
+        click("text 2");
+        QTest::keyClick(window, 'h');
+        QTest::keyClick(window, 'i');
+        click("tutorialNext");
+        QVERIFY(says("Press F6"));
+        QVERIFY(find("practice")->hasActiveFocus());
+        QTest::keyClick(window, 'h');
+        QTest::keyClick(window, 'i');
+        QTRY_VERIFY(says("It works"));
+        click("tutorialNext");
+        QVERIFY(!backend.tutorial());
+        QVERIFY(!find("tutorialText")->isVisible());
+
+        // From the help it starts over, with a new macro.
+        window->findChild<QObject *>("tutorialAgain")->metaObject()->invokeMethod(window->findChild<QObject *>("tutorialAgain"), "clicked");
+        QVERIFY(says("New macro"));
+        click("tutorialSkip");
+        QVERIFY(!backend.tutorial());
+        QCOMPARE(backend.macros().size(), 1);
+
+        // Only shown to new users.
+        QTRY_VERIFY(QFile::exists(file));
+        QTest::qWait(500);
+        QVERIFY(!Backend(file, false).tutorial());
+        QVERIFY(write(dir.path() + "/old.json", R"({"macros": []})"));
+        QVERIFY(!Backend(dir.path() + "/old.json", false).tutorial());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 };

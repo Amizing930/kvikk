@@ -478,7 +478,7 @@ ApplicationWindow {
                                         height: 28
                                         color: chipMouse.containsMouse ? win.c.fg : win.c.bg
                                         border.width: 2
-                                        border.color: chipMouse.containsMouse ? win.c.fg : win.c.dim
+                                        border.color: chipMouse.containsMouse || tutorial.hint === "add " + chip.modelData ? win.c.fg : win.c.dim
                                         Label {
                                             id: chipLabel
                                             anchors.centerIn: parent
@@ -586,12 +586,19 @@ ApplicationWindow {
                         Label {
                             anchors.centerIn: parent
                             width: parent.width - 64
-                            visible: win.macro === null
+                            visible: win.macro === null && !backend.tutorial
                             text: qsTr("Press Ctrl+N to make your first macro")
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             color: win.c.grey
                         }
+                    }
+
+                    Tutorial {
+                        id: tutorial
+                        Layout.fillWidth: true
+                        Layout.margins: 14
+                        visible: backend.tutorial
                     }
 
                     Label {
@@ -706,6 +713,12 @@ ApplicationWindow {
                     }
                     Label { text: modelData.action }
                 }
+            }
+            PlainButton {
+                objectName: "tutorialAgain"
+                Layout.topMargin: 8
+                text: qsTr("Show the tutorial")
+                onClicked: { help.close(); backend.tutorial = true; tutorial.start() }
             }
         }
     }

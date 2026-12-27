@@ -46,6 +46,8 @@ press keys too. If Kvikk still says it isn't allowed, restart your computer.
 
 ## Your first macro
 
+Kvikk shows you how the first time you open it. Here are the same steps:
+
 1. Press Ctrl+N.
 2. Click the hotkey block and press a key, for example F6.
 3. Click a block at the top to add it after the last one.
@@ -102,7 +104,7 @@ The key works as normal everywhere else.
 - Your Hyprland config is never changed.
 - Some games don't allow macros. Check the rules first.
 
-F1 shows all the shortcuts.
+F1 shows all the shortcuts, and you can start the tutorial again from there.
 
 ## Ideas and bugs
 

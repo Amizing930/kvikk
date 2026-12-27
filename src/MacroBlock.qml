@@ -136,7 +136,7 @@ Win {
             implicitHeight: 40
             color: listening ? win.c.fg : win.c.bg
             border.width: 2
-            border.color: listening ? win.c.fg : win.c.line
+            border.color: listening || (root.start && tutorial.hint === "hotkey") ? win.c.fg : win.c.line
             Label {
                 anchors.fill: parent
                 anchors.margins: 6

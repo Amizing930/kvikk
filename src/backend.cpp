@@ -175,8 +175,10 @@ void Backend::loadKeymap() {
 
 void Backend::load() {
     QFile file(m_file);
-    if (!file.exists())
+    if (!file.exists()) {
+        m_tutorial = true;
         return;
+    }
     const QJsonDocument document = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll())
                                                                   : QJsonDocument();
     if (!document.isObject()) {
@@ -189,6 +191,7 @@ void Backend::load() {
     }
     m_look = document.object().value("look").toString("dark");
     m_toldBackground = document.object().value("toldBackground").toBool();
+    m_tutorial = document.object().value("tutorial").toBool();
     for (const QJsonValue &value : document.object().value("macros").toArray()) {
         const QJsonObject object = value.toObject();
         Entry entry;
@@ -215,7 +218,8 @@ void Backend::save() {
     QDir().mkpath(QFileInfo(m_file).path());
     QSaveFile file(m_file);
     file.setDirectWriteFallback(false);
-    const QByteArray json = QJsonDocument(QJsonObject{{"look", m_look}, {"toldBackground", m_toldBackground}, {"macros", macros}}).toJson();
+    const QByteArray json = QJsonDocument(QJsonObject{{"look", m_look}, {"toldBackground", m_toldBackground},
+                                                      {"tutorial", m_tutorial}, {"macros", macros}}).toJson();
     // Recordings and texts can be private.
     const bool saved = file.open(QIODevice::WriteOnly)
                        && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
@@ -1001,6 +1005,14 @@ QStringList Backend::trimRecording(QStringList events, bool byKeys) {
         if (events[i].endsWith(" d 272"))
             return events.mid(0, i > 0 && events[i - 1].section(' ', 1, 1) == "m" ? i - 1 : i);
     return events;
+}
+
+void Backend::setTutorial(bool tutorial) {
+    if (m_tutorial == tutorial)
+        return;
+    m_tutorial = tutorial;
+    m_pending.start();
+    emit tutorialChanged();
 }
 
 void Backend::setLook(const QString &look) {

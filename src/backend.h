@@ -35,6 +35,8 @@ class Backend : public QObject {
     Q_PROPERTY(int showing READ showing NOTIFY recordingChanged)
     // Color theme.
     Q_PROPERTY(QString look READ look WRITE setLook NOTIFY lookChanged)
+    // Show the tutorial. On until it's done or skipped, but only for new users.
+    Q_PROPERTY(bool tutorial READ tutorial WRITE setTutorial NOTIFY tutorialChanged)
 
 public:
     static constexpr const char *stopKeys = "CTRL + ALT + Escape";
@@ -57,6 +59,8 @@ public:
     int showing() const { return m_showing; }
     QString look() const { return m_look; }
     void setLook(const QString &look);
+    bool tutorial() const { return m_tutorial; }
+    void setTutorial(bool tutorial);
 
     Q_INVOKABLE int add();
     Q_INVOKABLE void remove(int macro);
@@ -114,7 +118,7 @@ public:
     void focusWindow();
 
     // Why a block can't use this hotkey, or empty if it can.
-    QString hotkeyProblem(int macro, int block, const QString &keys, const QString &app = {}) const;
+    Q_INVOKABLE QString hotkeyProblem(int macro, int block, const QString &keys, const QString &app = {}) const;
     // A key needed for normal typing, without modifiers.
     bool typingKey(const QString &keys) const;
     // Removes the click or keys that stopped the recording.
@@ -127,6 +131,7 @@ signals:
     void pickingChanged();
     void recordingChanged();
     void lookChanged();
+    void tutorialChanged();
 
 private:
     struct Entry {
@@ -182,6 +187,7 @@ private:
     int m_pickBlock = 0;
     QString m_look = "dark";
     bool m_toldBackground = false;
+    bool m_tutorial = false;
     bool m_playersChanged = false;
     QString m_recordingMacro;
     std::atomic<int> m_recordingBlock{0};
