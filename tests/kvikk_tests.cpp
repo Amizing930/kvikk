@@ -373,6 +373,7 @@ private slots:
         QVERIFY(Graph::compile(blocks, 1, us, &macro));
         player.setMacros({{"m", macro}});
         player.pressed("m");
+        player.letGo(Macro::Letter);
         QTRY_VERIFY(!player.running("m"));
         QCOMPARE(told, (QStringList{"at 1{what}", "at 2{what}", "at 3{what}"}));
         // Erases the two typed letters first.
@@ -464,6 +465,9 @@ private slots:
         QVERIFY(!lua.contains("os.exit"));
         QVERIFY(lua.contains("\\034\\041\\032\\111\\115"));
         QVERIFY(Hotkeys::triggerScript({}, Keymap("us")).isEmpty());
+        // Only the keys that finish a word are watched for release.
+        QCOMPARE(Hotkeys::lastLetters({{"a", ";mail"}, {"b", "Hi"}}, Keymap("us")), QSet<int>({KEY_L + 8, KEY_I + 8}));
+        QVERIFY(Hotkeys::letGoScript({{"a", ";mail"}}, Keymap("us")).contains("\"code:46\", hl.dsp.event(\"kvikk:free:16\")"));
         // Removing the recorder adds no binds.
         QVERIFY(!Hotkeys::recordScript(false).contains("hl.bind"));
     }
@@ -501,8 +505,8 @@ private slots:
         QCOMPARE(waits(Block::Hotkey, {{"keys", "F6"}}), 0);
         QCOMPARE(waits(Block::Hotkey, {{"keys", "CTRL + SUPER + F6"}}), int(Macro::Ctrl | Macro::Super));
         QCOMPARE(waits(Block::Hotkey, {{"keys", "CTRL + F6"}, {"mode", 2}}), 0);
-        QCOMPARE(waits(Block::Typed, {{"text", ";mail"}}), 0);
-        QCOMPARE(waits(Block::Typed, {{"text", "mail!"}}), int(Macro::Shift));
+        QCOMPARE(waits(Block::Typed, {{"text", ";mail"}}), int(Macro::Letter));
+        QCOMPARE(waits(Block::Typed, {{"text", "mail!"}}), int(Macro::Letter | Macro::Shift));
     }
 
     void typingWaitsWhileAModifierIsDown() {
@@ -593,9 +597,10 @@ private slots:
             tap(KEY_I);
         };
         word(false);
-        QCOMPARE(taken(), QString("0w"));
+        // The macro waits for the last letter to come up, or typing it again would do nothing.
+        QCOMPARE(taken(), QString("0w 2m16"));
         word(true);
-        QCOMPARE(taken(), QString());
+        QCOMPARE(taken(), QString("2m16"));
 
         watcher.bind({}, {}, keymap, false);
         QVERIFY(!watcher.wantsKeys());

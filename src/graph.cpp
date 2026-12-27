@@ -289,10 +289,11 @@ bool Graph::compile(const QList<Block> &blocks, int start, const Keymap &keymap,
     if (macro->mode != Macro::Hold)
         macro->waitFor = Hotkeys::modifiersIn(first->values.value("keys").toString());
     if (first->type == Block::Typed) {
+        macro->waitFor = Macro::Letter;
         // The last letter may have used Shift.
         const auto word = first->values.value("text").toString().toStdU32String();
         if (!word.empty() && keymap.keysFor(word.back()).value(0) == KEY_LEFTSHIFT)
-            macro->waitFor = Macro::Shift;
+            macro->waitFor |= Macro::Shift;
     }
 
     // Collect every connected block once. A loop just points back to an earlier index.

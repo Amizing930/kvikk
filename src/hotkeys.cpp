@@ -181,14 +181,25 @@ int Hotkeys::modifiersIn(const QString &keys) {
            | (keys.contains("SHIFT + ") ? Macro::Shift : 0) | (keys.contains("SUPER + ") ? Macro::Super : 0);
 }
 
-QByteArray Hotkeys::letGoScript() {
+QSet<int> Hotkeys::lastLetters(const QList<Trigger> &triggers, const Keymap &keymap) {
+    QSet<int> codes;
+    for (const Keymap::Typed &key : keymap.typed())
+        for (const Trigger &trigger : triggers)
+            if (!key.text.isEmpty() && trigger.text.endsWith(key.text))
+                codes.insert(key.scanCode);
+    return codes;
+}
+
+QByteArray Hotkeys::letGoScript(const QList<Trigger> &triggers, const Keymap &keymap) {
     // By key code, because Alt has another name while Shift is down. 66 is Caps Lock, which some
     // use as Ctrl.
-    static const QList<QPair<int, int>> keys{{37, Macro::Ctrl}, {105, Macro::Ctrl}, {66, Macro::Ctrl},
+    QList<QPair<int, int>> keys{{37, Macro::Ctrl}, {105, Macro::Ctrl}, {66, Macro::Ctrl},
                                              {64, Macro::Alt}, {108, Macro::Alt}, {50, Macro::Shift},
                                              {62, Macro::Shift}, {133, Macro::Super}, {134, Macro::Super}};
+    for (int code : lastLetters(triggers, keymap))
+        keys << qMakePair(code, int(Macro::Letter));
     QByteArray lua;
-    for (const auto &[code, modifier] : keys)
+    for (const auto &[code, modifier] : std::as_const(keys))
         lua += "kvikk_binds[#kvikk_binds + 1] = hl.bind(\"code:" + QByteArray::number(code) + "\", hl.dsp.event(\"kvikk:free:"
                + QByteArray::number(modifier) + "\"), { description = \"Kvikk macro\", release = true, non_consuming = true, "
                  "transparent = true, ignore_mods = true, " + notOurs() + " }) ";
@@ -205,7 +216,7 @@ QString Hotkeys::evaluate(const QByteArray &lua) const {
 QString Hotkeys::bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers, const Keymap &keymap, bool letGo) {
     const bool watch = std::any_of(hotkeys.begin(), hotkeys.end(), [](const Hotkey &hotkey) { return !hotkey.app.isEmpty(); })
                        || std::any_of(triggers.begin(), triggers.end(), [](const Trigger &trigger) { return !trigger.app.isEmpty(); });
-    return evaluate(script(hotkeys) + triggerScript(triggers, keymap) + (watch ? watchScript() : QByteArray()) + (letGo ? letGoScript() : QByteArray()));
+    return evaluate(script(hotkeys) + triggerScript(triggers, keymap) + (watch ? watchScript() : QByteArray()) + (letGo ? letGoScript(triggers, keymap) : QByteArray()));
 }
 
 QString Hotkeys::optionIn(const QByteArray &answer) {

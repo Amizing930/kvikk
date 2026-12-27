@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QList>
 #include <QPoint>
+#include <QSet>
 #include <QString>
 
 #include <optional>

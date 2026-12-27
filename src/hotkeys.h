@@ -50,11 +50,13 @@ public:
     // never late.
     static QByteArray watchScript();
     static QByteArray recordScript(bool on);
-    // Reports when a modifier is released.
-    static QByteArray letGoScript();
-    // The Macro::Modifiers in a hotkey.
+    // Reports when a modifier or the last letter of a word is released.
+    static QByteArray letGoScript(const QList<Trigger> &triggers, const Keymap &keymap);
+    // Scan codes of the keys that finish a word.
+    static QSet<int> lastLetters(const QList<Trigger> &triggers, const Keymap &keymap);
     // The value in Hyprland's answer to getoption.
     static QString optionIn(const QByteArray &answer);
+    // The Macro::Modifiers in a hotkey.
     static int modifiersIn(const QString &keys);
 
 private:

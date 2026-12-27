@@ -40,11 +40,12 @@ struct Node {
 
 struct Macro {
     enum Mode { Times, Toggle, Hold };
-    enum Modifier { Ctrl = 1, Alt = 2, Shift = 4, Super = 8 };
+    enum Modifier { Ctrl = 1, Alt = 2, Shift = 4, Super = 8, Letter = 16 };
     std::vector<Node> nodes;
     Mode mode = Times;
     int times = 1;
-    // Modifiers to wait for before starting, so they don't mix with what the macro types.
+    // Modifiers to wait for before starting, so they don't mix with what the macro types. Letter is
+    // the last letter of a typed word: pressing a key that's already down does nothing.
     int waitFor = 0;
     std::string group; // macros of one group share their numbers
 };

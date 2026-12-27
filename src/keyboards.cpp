@@ -99,6 +99,7 @@ void KeyWatcher::bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &trigge
     m_letters.clear();
     for (const Keymap::Typed &key : keymap.typed())
         m_letters.insert({key.scanCode - 8, key.shift}, key.text);
+    m_lastLetters = Hotkeys::lastLetters(triggers, keymap);
     m_last.clear();
     m_letGo = letGo;
 }
@@ -115,6 +116,8 @@ bool KeyWatcher::key(int code, bool down, std::deque<Event> *events) {
         }
         if (m_letGo && modifierOf(code))
             events->push_back({Event::LetGo, {}, modifierOf(code)});
+        if (m_letGo && m_lastLetters.contains(code + 8))
+            events->push_back({Event::LetGo, {}, Macro::Letter});
         return true;
     }
     const int modifiers = modifiersOf(m_down);

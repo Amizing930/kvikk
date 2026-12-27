@@ -44,6 +44,7 @@ private:
     QList<Bound> m_hotkeys;
     QList<Trigger> m_triggers;
     QHash<QPair<int, bool>, QString> m_letters;
+    QSet<int> m_lastLetters;
     QString m_last;
     QSet<int> m_down;
     std::map<int, std::string> m_held; // hotkeys that are down, by key code
