@@ -540,6 +540,12 @@ private slots:
         QVERIFY(!svg.contains("<rect") && !svg.contains("#fff"));
     }
 
+    void emptyHyprlandOptionsAreEmpty() {
+        QCOMPARE(Hotkeys::optionIn(R"({"option": "input:kb_variant", "str": "[[EMPTY]]", "set": false})"), QString());
+        QCOMPARE(Hotkeys::optionIn(R"({"option": "input:kb_layout", "str": "no", "set": true})"), QString("no"));
+        QCOMPARE(Hotkeys::optionIn("no such option"), QString());
+    }
+
     void keyWatcherFindsHotkeysAndWords() {
         KeyWatcher watcher;
         const Keymap keymap("us");

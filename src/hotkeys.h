@@ -53,6 +53,8 @@ public:
     // Reports when a modifier is released.
     static QByteArray letGoScript();
     // The Macro::Modifiers in a hotkey.
+    // The value in Hyprland's answer to getoption.
+    static QString optionIn(const QByteArray &answer);
     static int modifiersIn(const QString &keys);
 
 private:

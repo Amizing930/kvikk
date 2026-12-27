@@ -208,10 +208,16 @@ QString Hotkeys::bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &trigge
     return evaluate(script(hotkeys) + triggerScript(triggers, keymap) + (watch ? watchScript() : QByteArray()) + (letGo ? letGoScript() : QByteArray()));
 }
 
+QString Hotkeys::optionIn(const QByteArray &answer) {
+    const QString value = QJsonDocument::fromJson(answer).object().value("str").toString();
+    // Hyprland's way of saying it isn't set.
+    return value == "[[EMPTY]]" ? QString() : value;
+}
+
 Keymap Hotkeys::keymap() const {
     // With several layouts, keys land on the first one.
     auto option = [this](const char *name) {
-        return QJsonDocument::fromJson(request(QByteArray("j/getoption input:") + name)).object().value("str").toString();
+        return optionIn(request(QByteArray("j/getoption input:") + name));
     };
     return Keymap(option("kb_layout").section(',', 0, 0), option("kb_variant").section(',', 0, 0), option("kb_options"));
 }
