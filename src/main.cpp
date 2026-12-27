@@ -87,7 +87,7 @@ int main(int argc, char *argv[]) {
 
     Backend backend(live ? Backend::defaultFile() : QDir::tempPath() + "/kvikk-none", live);
 
-    Autostart autostart(live ? QString() : QDir::tempPath() + "/kvikk-none.desktop");
+    Autostart autostart(live ? QString() : QDir::tempPath() + "/kvikk-none/kvikk.service");
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("backend", &backend);

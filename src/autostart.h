@@ -3,7 +3,8 @@
 #include <QObject>
 #include <QString>
 
-// Start at login: on when kvikk.desktop exists in ~/.config/autostart.
+// Start at login, with a systemd user service. Hyprland on its own doesn't read
+// ~/.config/autostart, which older versions of Kvikk used.
 class Autostart : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool on READ on WRITE setOn NOTIFY changed)
@@ -20,4 +21,6 @@ signals:
 
 private:
     QString m_file;
+    QString m_link;
+    QString m_old;
 };
