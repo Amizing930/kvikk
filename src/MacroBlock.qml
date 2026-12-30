@@ -213,7 +213,8 @@ Win {
             id: where
             property bool choosing: false
             property var apps: []
-            visible: root.start && (backend.knowsApps || root.info.app !== "")
+            property bool asked: false
+            visible: root.start && (backend.knowsApps || backend.canTurnOnApps || root.info.app !== "")
             label: qsTr("Works in")
             options: [qsTr("Every app"), root.info.app ? root.info.appName : qsTr("One app")]
             current: root.info.app || choosing ? 1 : 0
@@ -237,12 +238,32 @@ Win {
             }
         }
         Label {
-            visible: where.visible && where.choosing && where.apps.length === 0
+            visible: where.visible && where.choosing && where.apps.length === 0 && backend.knowsApps
             Layout.fillWidth: true
             text: qsTr("Open the app first, then come back and choose again.")
             font.pixelSize: 11
             wrapMode: Text.Wrap
             color: win.c.grey
+        }
+
+        Label {
+            visible: where.visible && where.choosing && backend.canTurnOnApps
+            Layout.fillWidth: true
+            text: where.asked ? qsTr("Log out and in again, then come back and choose the app.")
+                              : qsTr("GNOME only tells its own extensions which app is open. Kvikk comes with one.")
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
+            color: win.c.grey
+        }
+        PlainButton {
+            objectName: "turnOnApps"
+            visible: where.visible && where.choosing && backend.canTurnOnApps && !where.asked
+            filled: true
+            text: qsTr("Turn on the extension")
+            onClicked: {
+                backend.turnOnApps()
+                where.asked = true
+            }
         }
 
         // Key. It can also be written, since some combinations never reach the window.

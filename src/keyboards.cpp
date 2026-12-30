@@ -92,16 +92,39 @@ void KeyWatcher::bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &trigge
         // Page Down and Page Up each have two names.
         if (!codes.contains(name))
             name = name == "page_down" ? "next" : name == "page_up" ? "prior" : name;
-        if (hotkey.app.isEmpty() && codes.contains(name))
-            m_hotkeys << Bound{codes[name], Hotkeys::modifiersIn(hotkey.keys), hotkey.id.toStdString()};
+        if (codes.contains(name))
+            m_hotkeys << Bound{codes[name], Hotkeys::modifiersIn(hotkey.keys), hotkey.id.toStdString(), hotkey.app};
     }
     m_triggers = triggers;
+    // App-specific words first, so they win.
+    std::stable_partition(m_triggers.begin(), m_triggers.end(), [](const Trigger &trigger) { return !trigger.app.isEmpty(); });
     m_letters.clear();
     for (const Keymap::Typed &key : keymap.typed())
         m_letters.insert({key.scanCode - 8, key.shift}, key.text);
     m_lastLetters = Hotkeys::lastLetters(triggers, keymap);
     m_last.clear();
     m_letGo = letGo;
+}
+
+bool KeyWatcher::works(const Bound &hotkey) const {
+    if (!hotkey.app.isEmpty())
+        return hotkey.app.compare(m_app, Qt::CaseInsensitive) == 0;
+    // Not in apps that have their own macro for this key.
+    return std::none_of(m_hotkeys.begin(), m_hotkeys.end(), [&](const Bound &other) {
+        return other.code == hotkey.code && other.modifiers == hotkey.modifiers && !other.app.isEmpty() && works(other);
+    });
+}
+
+void KeyWatcher::setApp(const QString &app, std::deque<Event> *events) {
+    if (app == m_app)
+        return;
+    QList<Bound> before;
+    std::copy_if(m_hotkeys.begin(), m_hotkeys.end(), std::back_inserter(before), [this](const Bound &hotkey) { return works(hotkey); });
+    m_app = app;
+    m_last.clear();
+    for (const Bound &hotkey : std::as_const(before))
+        if (!works(hotkey))
+            events->push_back({Event::Left, hotkey.id});
 }
 
 bool KeyWatcher::key(int code, bool down, std::deque<Event> *events) {
@@ -123,7 +146,7 @@ bool KeyWatcher::key(int code, bool down, std::deque<Event> *events) {
     const int modifiers = modifiersOf(m_down);
     m_down.insert(code);
     for (const Bound &hotkey : std::as_const(m_hotkeys))
-        if (hotkey.code == code && hotkey.modifiers == modifiers) {
+        if (hotkey.code == code && hotkey.modifiers == modifiers && works(hotkey)) {
             m_held[code] = hotkey.id;
             events->push_back({Event::Pressed, hotkey.id});
             return false;
@@ -143,7 +166,7 @@ void KeyWatcher::typed(int code, std::deque<Event> *events) {
     } else {
         m_last = (m_last + m_letters.value({code, (modifiersOf(m_down) & Macro::Shift) != 0})).right(200);
         for (const Trigger &trigger : std::as_const(m_triggers))
-            if (trigger.app.isEmpty() && !trigger.text.isEmpty() && m_last.endsWith(trigger.text)) {
+            if ((trigger.app.isEmpty() || trigger.app.compare(m_app, Qt::CaseInsensitive) == 0) && !trigger.text.isEmpty() && m_last.endsWith(trigger.text)) {
                 m_last.clear();
                 events->push_back({Event::Pressed, trigger.id.toStdString()});
                 return;
@@ -184,8 +207,8 @@ void KeyWatcher::reset() {
     m_last.clear();
 }
 
-Keyboards::Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo)
-    : m_pressed(std::move(pressed)), m_recorded(std::move(recorded)), m_letGo(std::move(letGo)) {
+Keyboards::Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo, Left left, Found found)
+    : m_pressed(std::move(pressed)), m_recorded(std::move(recorded)), m_letGo(std::move(letGo)), m_left(std::move(left)) {
     QObject::connect(&m_layout, &LayoutWatcher::changed, &m_layout, std::move(reloaded));
     m_keys = create("Kvikk keyboard", [](int file) {
         ioctl(file, UI_SET_EVBIT, EV_KEY);
@@ -217,6 +240,14 @@ Keyboards::Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetG
     scan();
     m_listener = std::thread([this] { listen(); });
     m_reporter = std::thread([this] { report(); });
+    if (Apps::onKde() || Apps::onGnome())
+        m_apps = std::make_unique<Apps>([this](const QString &app) {
+            {
+                std::lock_guard lock(m_mutex);
+                m_watcher.setApp(app, &m_events);
+            }
+            m_more.notify_one();
+        }, std::move(found));
 }
 
 Keyboards::~Keyboards() {
@@ -268,6 +299,14 @@ bool Keyboards::needsPermission() const {
     std::lock_guard lock(m_mutex);
     return m_denied;
 }
+
+std::optional<QPoint> Keyboards::pointer() const { return m_apps ? m_apps->pointer() : std::nullopt; }
+
+QJsonArray Keyboards::binds() const { return Apps::binds(); }
+
+QJsonArray Keyboards::windows() const { return m_apps ? m_apps->windows() : QJsonArray(); }
+
+bool Keyboards::knowsApps() const { return m_apps && m_apps->known(); }
 
 Keymap Keyboards::keymap() const {
     const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper();
@@ -464,6 +503,7 @@ void Keyboards::report() {
         case KeyWatcher::Event::Released: m_pressed(event.text, false); break;
         case KeyWatcher::Event::LetGo: m_letGo(event.modifier); break;
         case KeyWatcher::Event::Recorded: m_recorded(event.text); break;
+        case KeyWatcher::Event::Left: m_left(event.text); break;
         }
         lock.lock();
     }

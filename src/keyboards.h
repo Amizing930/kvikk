@@ -9,17 +9,19 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#include "apps.h"
 #include "desktop.h"
 
 // Decides what each key press does. Has no devices of its own, so it can be tested.
 class KeyWatcher {
 public:
     struct Event {
-        enum Kind { Pressed, Released, LetGo, Recorded } kind;
+        enum Kind { Pressed, Released, LetGo, Recorded, Left } kind;
         std::string text;
         int modifier = 0;
     };
@@ -30,6 +32,8 @@ public:
     // Handles a key or button and adds what happened to events. Returns whether to pass it on to the
     // desktop.
     bool key(int code, bool down, std::deque<Event> *events);
+    // Another app is in front. Adds the hotkeys that stopped working to events.
+    void setApp(const QString &app, std::deque<Event> *events);
     // Ctrl, Alt or Super is down.
     bool modifierDown() const;
     void wheel(int amount, std::deque<Event> *events);
@@ -37,7 +41,9 @@ public:
     void reset();
 
 private:
-    struct Bound { int code; int modifiers; std::string id; };
+    struct Bound { int code; int modifiers; std::string id; QString app; };
+
+    bool works(const Bound &hotkey) const;
 
     void typed(int code, std::deque<Event> *events);
 
@@ -46,6 +52,7 @@ private:
     QHash<QPair<int, bool>, QString> m_letters;
     QSet<int> m_lastLetters;
     QString m_last;
+    QString m_app;
     QSet<int> m_down;
     std::map<int, std::string> m_held; // hotkeys that are down, by key code
     bool m_letGo = false;
@@ -75,9 +82,13 @@ public:
     using Recorded = std::function<void(const std::string &event)>;
     using LetGo = std::function<void(int modifier)>;
     using Reloaded = std::function<void()>;
+    // A hotkey stopped working because another app got focus.
+    using Left = std::function<void(const std::string &id)>;
+    // knowsApps() has changed. Called on another thread.
+    using Found = std::function<void()>;
 
     // reloaded runs on the thread that made this, when keymap() has changed.
-    Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo);
+    Keyboards(Pressed pressed, Reloaded reloaded, Recorded recorded, LetGo letGo, Left left, Found found);
     ~Keyboards() override;
 
     QString bind(const QList<Hotkey> &hotkeys, const QList<Trigger> &triggers, const Keymap &keymap, bool letGo) override;
@@ -86,6 +97,10 @@ public:
     void movePointer(QPoint to) override;
     bool needsPermission() const override;
     bool modifierDown() const override;
+    std::optional<QPoint> pointer() const override;
+    QJsonArray binds() const override;
+    QJsonArray windows() const override;
+    bool knowsApps() const override;
 
 private:
     struct Device { int file = -1; bool keyboard = false; bool grabbed = false; };
@@ -101,6 +116,7 @@ private:
     Pressed m_pressed;
     Recorded m_recorded;
     LetGo m_letGo;
+    Left m_left;
     LayoutWatcher m_layout;
 
     // Only used by the listening thread.
@@ -120,4 +136,6 @@ private:
     std::thread m_listener;
     // Macros start from their own thread. If one is slow, the keyboard still works.
     std::thread m_reporter;
+    // Last, so it goes away first.
+    std::unique_ptr<Apps> m_apps;
 };

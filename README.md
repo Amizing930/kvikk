@@ -36,11 +36,12 @@ remove `kvikk` with your package manager.
 | Hotkeys, typed words, typing, clicking, recording, show twice | Yes | Yes | Yes |
 | Find color, find text | Yes | Yes | Yes, but slower. GNOME asks you first |
 | Move mouse | Yes | Yes | Yes |
-| Hotkeys that only work in one app | Yes | No | No |
+| Hotkeys that only work in one app | Yes | Yes | Yes, with Kvikk's GNOME extension |
+| Warns when the desktop already uses a hotkey | Yes | Yes | Yes |
 
 Hyprland needs a Lua config. I use version 0.57 there, and tested KDE Plasma 6.8
-on Fedora 45 and GNOME on Ubuntu 26.04 in virtual machines. Other Wayland desktops
-may work too, but I haven't tried them.
+on CachyOS and Fedora 45, and GNOME on Ubuntu 26.04. The GNOME extension is tested
+with GNOME 46 and 51. Other Wayland desktops may work too, but I haven't tried them.
 
 ### Permissions
 
@@ -148,7 +149,11 @@ press the keys again, do the next one, and press your macro's hotkey.
 ### Only in one app
 
 A hotkey or typed word can work in just one app. Pick **One app** on the block.
-The key works as normal everywhere else. This needs Hyprland.
+The key works as normal everywhere else.
+
+GNOME only tells its own extensions which app is open, so Kvikk comes with a small one.
+Click **Turn on the extension** on the block, and log out and in the first time. It
+only talks to Kvikk.
 
 ## Good to know
 

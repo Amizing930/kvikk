@@ -1,0 +1,7 @@
+{
+    "uuid": "kvikk@aava9.com",
+    "name": "Kvikk",
+    "description": "Tells Kvikk which app is in front, so a macro can work in just one app.",
+    "url": "https://github.com/Amizing930/kvikk",
+    "shell-version": ["45", "46", "47", "48", "49", "50", "51", "52"]
+}

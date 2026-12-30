@@ -40,7 +40,7 @@ public:
     virtual void movePointer(QPoint to) = 0;
     // Empty when the desktop doesn't tell.
     virtual std::optional<QPoint> pointer() const { return {}; }
-    // Hyprland's list of its own hotkeys.
+    // The desktop's own hotkeys, with modmask, key and description like Hyprland lists them.
     virtual QJsonArray binds() const { return {}; }
     // The open windows, with class and title.
     virtual QJsonArray windows() const { return {}; }

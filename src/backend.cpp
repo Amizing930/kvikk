@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include "apps.h"
 #include "hotkeys.h"
 #include "keyboards.h"
 #include "picker.h"
@@ -59,7 +60,7 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
             m_second.stop();
             if (!m_desktop) {
                 // Only in tests.
-            } else if (!m_desktop->knowsApps()) {
+            } else if (Hotkeys::socketDirectory().isEmpty()) {
                 const bool drag = m_pickWhat == "area";
                 Picker::open(Screen::everything(), Screen::desktop(), drag,
                              [this](const QRect &area, const QColor &color) { picked(area, color); });
@@ -161,7 +162,8 @@ Backend::Backend(const QString &file, bool live, QObject *parent) : QObject(pare
             }, Qt::QueuedConnection);
         };
         if (Hotkeys::socketDirectory().isEmpty()) {
-            m_desktop = std::make_unique<Keyboards>(pressed, reloaded, recorder, letGo);
+            m_desktop = std::make_unique<Keyboards>(pressed, reloaded, recorder, letGo, [this](const std::string &id) { m_player->left(id); },
+                                                    [this] { QMetaObject::invokeMethod(this, &Backend::apply, Qt::QueuedConnection); });
         } else {
             m_desktop = std::make_unique<Hotkeys>(Hotkeys::socketDirectory(), pressed, reloaded, recorder, letGo,
                                                   [this](const std::string &id) { m_player->left(id); });
@@ -416,7 +418,7 @@ QString Backend::blockProblem(int macro, const Block &block) const {
     if (keys.isEmpty())
         return tr("Choose a hotkey");
     if (!block.values.value("app").toString().isEmpty() && m_desktop && !m_desktop->knowsApps())
-        return tr("One app only works on Hyprland");
+        return canTurnOnApps() ? tr("Turn on Kvikk's GNOME extension to use one app") : tr("This desktop doesn't tell Kvikk which app is open");
     if (!Hotkeys::validKeys(keys))
         return tr("There is no key called \"%1\"").arg(keys);
     if (const QString problem = hotkeyProblem(macro, block.id, keys, block.values.value("app").toString()); !problem.isEmpty())
@@ -1182,6 +1184,10 @@ void Backend::windowClosed() {
     QProcess::startDetached("notify-send", {"-a", "Kvikk", "-i", "kvikk", "--", tr("Kvikk is still running"),
                                             tr("Your macros keep working. To quit, open Kvikk again and press Ctrl+Q.")});
 }
+
+bool Backend::canTurnOnApps() const { return m_live && !knowsApps() && Apps::onGnome(); }
+
+void Backend::turnOnApps() { Apps::turnOnExtension(); }
 
 void Backend::focusWindow() {
     if (m_desktop)

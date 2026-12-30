@@ -14,6 +14,7 @@
 
 #include <linux/input-event-codes.h>
 
+#include "apps.h"
 #include "autostart.h"
 #include "backend.h"
 #include "hotkeys.h"
@@ -608,6 +609,71 @@ private slots:
         QCOMPARE(tap(KEY_A), 2);
         watcher.wheel(-1, &events);
         QCOMPARE(taken(), QString("3d 30 3u 30 3w -1"));
+    }
+
+    void keyWatcherKeepsHotkeysToApps() {
+        KeyWatcher watcher;
+        const Keymap keymap("us");
+        watcher.bind({{"all", "F6"}, {"game", "F6", "org.some.Game"}, {"letter", "E", "org.some.Game"}},
+                     {{"wordAll", "hi"}, {"wordGame", "hi", "org.some.Game"}}, keymap, false);
+        std::deque<KeyWatcher::Event> events;
+        auto taken = [&] {
+            QStringList all;
+            for (const auto &event : events)
+                all << QString::number(event.kind) + QString::fromStdString(event.text);
+            events.clear();
+            return all.join(' ');
+        };
+        auto tap = [&](int code) { return int(watcher.key(code, true, &events)) + int(watcher.key(code, false, &events)); };
+
+        QCOMPARE(tap(KEY_F6), 0);
+        QCOMPARE(taken(), QString("0all 1all"));
+        QCOMPARE(tap(KEY_E), 2);
+        tap(KEY_H);
+        tap(KEY_I);
+        QCOMPARE(taken(), QString("0wordAll"));
+
+        // KWin and Hyprland don't agree on capital letters.
+        watcher.setApp("org.some.game", &events);
+        QCOMPARE(taken(), QString("4all"));
+        QCOMPARE(tap(KEY_F6), 0);
+        QCOMPARE(taken(), QString("0game 1game"));
+        QCOMPARE(tap(KEY_E), 0);
+        QCOMPARE(taken(), QString("0letter 1letter"));
+        tap(KEY_H);
+        tap(KEY_I);
+        QCOMPARE(taken(), QString("0wordGame"));
+
+        // Half a word in one app doesn't count in the next, and a held key is still let go.
+        tap(KEY_H);
+        QVERIFY(!watcher.key(KEY_F6, true, &events));
+        events.clear();
+        watcher.setApp("other", &events);
+        QCOMPARE(taken(), QString("4game 4letter"));
+        QVERIFY(!watcher.key(KEY_F6, false, &events));
+        QCOMPARE(taken(), QString("1game"));
+        tap(KEY_I);
+        QCOMPARE(taken(), QString());
+    }
+
+    void appsReadTheDesktopsHotkeys() {
+        const QJsonObject close = Apps::bindFromQt(int(Qt::ALT) | Qt::Key_F4, "Close");
+        QCOMPARE(close["modmask"].toInt(), 8);
+        QCOMPARE(close["key"].toString(), QString("F4"));
+        QCOMPARE(Apps::bindFromQt(int(Qt::META) | Qt::Key_PageDown, "").value("key").toString(), QString("Next"));
+        QCOMPARE(Apps::bindFromQt(int(Qt::META) | Qt::Key_Equal, "").value("key").toString(), QString("equal"));
+
+        const QJsonArray binds = Apps::bindsFromGsettings(
+            "org.gnome.desktop.wm.keybindings close ['<Alt>F4']\n"
+            "org.gnome.desktop.wm.keybindings switch-to-workspace-left ['<Super>Page_Up', '<Primary><Alt>Left']\n"
+            "org.gnome.desktop.wm.keybindings maximize @as []\n"
+            "org.gnome.shell.keybindings show-screenshot-ui ['Print']\n"
+            "org.gnome.settings-daemon.plugins.media-keys some-setting 'word'\n");
+        QCOMPARE(binds.size(), 4);
+        QCOMPARE(binds[2]["modmask"].toInt(), 12);
+        QCOMPARE(binds[2]["key"].toString(), QString("Left"));
+        QCOMPARE(binds[2]["description"].toString(), QString("switch to workspace left"));
+        QCOMPARE(binds[3]["key"].toString(), QString("Print"));
     }
 
     void autostartIsAService() {

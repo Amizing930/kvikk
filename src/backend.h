@@ -41,7 +41,9 @@ class Backend : public QObject {
     // On desktops other than Hyprland the user has to allow reading the keyboard.
     Q_PROPERTY(bool needsPermission READ needsPermission NOTIFY changed)
     Q_PROPERTY(bool needsScreen READ needsScreen NOTIFY changed)
-    Q_PROPERTY(bool knowsApps READ knowsApps CONSTANT)
+    Q_PROPERTY(bool knowsApps READ knowsApps NOTIFY changed)
+    // On GNOME the user has to turn on our extension first.
+    Q_PROPERTY(bool canTurnOnApps READ canTurnOnApps NOTIFY changed)
 
 public:
     static constexpr const char *stopKeys = "CTRL + ALT + Escape";
@@ -60,6 +62,7 @@ public:
     QString problem() const;
     bool needsPermission() const;
     bool needsScreen() const;
+    bool canTurnOnApps() const;
     bool knowsApps() const { return !m_desktop || m_desktop->knowsApps(); }
     Q_INVOKABLE void allowKeyboard();
     // share/kvikk.svg without its background and in this color, as a data URL.
@@ -129,6 +132,7 @@ public:
     Q_INVOKABLE void windowClosed();
     // Focuses the window, also from another workspace.
     void focusWindow();
+    Q_INVOKABLE void turnOnApps();
 
     // Why a block can't use this hotkey, or empty if it can.
     Q_INVOKABLE QString hotkeyProblem(int macro, int block, const QString &keys, const QString &app = {}) const;
