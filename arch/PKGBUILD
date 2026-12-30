@@ -1,6 +1,6 @@
 # Builds the copy of Kvikk this file is in: run makepkg -si here.
 pkgname=kvikk
-pkgver=0.2.2
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Macros on hotkeys, made of connected blocks"
 arch=(x86_64 aarch64)

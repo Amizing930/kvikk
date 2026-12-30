@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     // Before anything needs a screen.
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) == "--version") {
-            std::puts("kvikk 0.2.2");
+            std::puts("kvikk 0.3.0");
             return 0;
         }
         if (QByteArray(argv[i]) == "--help" || QByteArray(argv[i]) == "-h") {
@@ -38,7 +38,7 @@ int main(int argc, char *argv[]) {
     // QApplication instead of QGuiApplication, for the tray menu.
     QApplication app(argc, argv);
     app.setApplicationName("kvikk");
-    app.setApplicationVersion("0.2.2");
+    app.setApplicationVersion("0.3.0");
 
     // Must match kvikk.desktop for the icon to show up. The built-in icon is for running from
     // build/.
