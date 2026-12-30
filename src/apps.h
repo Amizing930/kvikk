@@ -36,6 +36,8 @@ public:
     bool known() const { return m_known; }
     QJsonArray windows();
     std::optional<QPoint> pointer();
+    // Brings our own window to the front. Apps can't always do that themselves.
+    void focus();
     // The desktop's own hotkeys, in the form Hyprland lists them.
     static QJsonArray binds();
     static QJsonObject bindFromQt(int keys, const QString &description);
@@ -51,6 +53,7 @@ public slots:
 
 private:
     void start();
+    void send(const QString &what);
     bool ask(const QString &what);
     void runInKWin(const QString &what);
 

@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const NAME = 'com.aava9.Kvikk';
@@ -64,6 +65,10 @@ export default class Kvikk extends Extension {
         } else if (what === 'pointer') {
             const [x, y] = global.get_pointer();
             this._send('Pointer', '(iiii)', [x, y, global.screen_width, global.screen_height]);
+        } else if (what === 'focus') {
+            const ours = global.get_window_actors().map(actor => actor.meta_window).find(window => window?.wm_class === 'kvikk');
+            if (ours)
+                Main.activateWindow(ours);
         }
     }
 

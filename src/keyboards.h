@@ -101,6 +101,7 @@ public:
     QJsonArray binds() const override;
     QJsonArray windows() const override;
     bool knowsApps() const override;
+    void focusWindow() override;
 
 private:
     struct Device { int file = -1; bool keyboard = false; bool grabbed = false; };

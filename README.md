@@ -41,7 +41,7 @@ remove `kvikk` with your package manager.
 
 Hyprland needs a Lua config. I use version 0.57 there, and tested KDE Plasma 6.8
 on CachyOS and Fedora 45, and GNOME on Ubuntu 26.04. The GNOME extension is tested
-with GNOME 46 and 51. Other Wayland desktops may work too, but I haven't tried them.
+with GNOME 46, 50 and 51. Other Wayland desktops may work too, but I haven't tried them.
 
 ### Permissions
 

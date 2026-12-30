@@ -214,6 +214,9 @@ Win {
             property bool choosing: false
             property var apps: []
             property bool asked: false
+            // The extension just answered for the first time.
+            readonly property bool known: backend.knowsApps
+            onKnownChanged: if (known && choosing) apps = backend.openApps()
             visible: root.start && (backend.knowsApps || backend.canTurnOnApps || root.info.app !== "")
             label: qsTr("Works in")
             options: [qsTr("Every app"), root.info.app ? root.info.appName : qsTr("One app")]

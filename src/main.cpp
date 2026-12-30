@@ -78,7 +78,8 @@ int main(int argc, char *argv[]) {
             qWarning("Kvikk is already running, but does not answer");
             return 1;
         }
-        running.write(quit ? "quit\n" : background ? "nothing\n" : "show\n");
+        // GNOME only lets a window come to the front with the launcher's token.
+        running.write(quit ? "quit\n" : background ? "nothing\n" : "show " + qgetenv("XDG_ACTIVATION_TOKEN") + "\n");
         running.waitForBytesWritten(1000);
         // It disconnects when it has read the message.
         if (running.state() == QLocalSocket::ConnectedState)
@@ -115,9 +116,10 @@ int main(int argc, char *argv[]) {
     window->setPersistentGraphics(false);
     window->setPersistentSceneGraph(false);
     auto show = [&] {
-        window->show();
+        // show() would also undo a maximized window.
+        window->setVisible(true);
         window->requestActivate();
-        // Hyprland has to focus it if it's on another workspace, and the window must exist first.
+        // The desktop has to focus it if it's on another workspace, and the window must exist first.
         QTimer::singleShot(150, &backend, &Backend::focusWindow);
     };
 
@@ -138,10 +140,14 @@ int main(int argc, char *argv[]) {
                         return;
                     const QByteArray asked = socket->readLine().trimmed();
                     socket->disconnectFromServer();
-                    if (asked == "show")
+                    if (asked == "show" || asked.startsWith("show ")) {
+                        // Qt uses it for the next window that asks to come to the front.
+                        if (asked.size() > 5)
+                            qputenv("XDG_ACTIVATION_TOKEN", asked.mid(5));
                         show();
-                    else if (asked == "quit")
+                    } else if (asked == "quit") {
                         QCoreApplication::quit();
+                    }
                 };
                 QObject::connect(socket, &QLocalSocket::readyRead, &app, answer);
                 answer();

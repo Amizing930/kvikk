@@ -39,6 +39,7 @@ const QHash<QString, QByteArray> scripts{
                 "    const app = String(w.resourceClass)\n"
                 "    return { class: app, title: app.startsWith(\"steam_app_\") ? w.caption : \"\" }\n})))\n"},
     {"pointer", "SEND(\"Pointer\", workspace.cursorPos.x, workspace.cursorPos.y, workspace.virtualScreenSize.width, workspace.virtualScreenSize.height)\n"},
+    {"focus", "workspace.windowList().filter(function (w) { return String(w.resourceClass) === \"kvikk\" && w.normalWindow }).forEach(function (w) { workspace.activeWindow = w })\n"},
 };
 
 // As in KGlobalShortcutInfo: action, its name, component, its name, context, its name, keys, default
@@ -163,8 +164,23 @@ void Apps::runInKWin(const QString &what) {
     };
     scripting("unloadScript", {"kvikk-" + what});
     const QDBusReply<int> id = scripting("loadScript", {m_scripts + what + ".js", "kvikk-" + what});
+    // Starts every script that isn't running yet. Starting it by its number can hit another one,
+    // because KWin gives the same number twice after a script is removed.
     if (id.isValid() && id.value() >= 0)
-        m_bus.send(QDBusMessage::createMethodCall("org.kde.KWin", "/Scripting/Script" + QString::number(id.value()), "org.kde.kwin.Script", "run"));
+        m_bus.send(QDBusMessage::createMethodCall("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "start"));
+}
+
+void Apps::send(const QString &what) {
+    if (onKde())
+        runInKWin(what);
+    else
+        // By hand, because Qt crashes on closing when it exports our signals.
+        m_bus.send(QDBusMessage::createSignal(path, service, "Asked") << what);
+}
+
+void Apps::focus() {
+    if (m_known)
+        send("focus");
 }
 
 bool Apps::ask(const QString &what) {
@@ -174,11 +190,7 @@ bool Apps::ask(const QString &what) {
         std::lock_guard lock(m_mutex);
         m_answered.clear();
     }
-    if (onKde())
-        runInKWin(what);
-    else
-        // By hand, because Qt crashes on closing when it exports our signals.
-        m_bus.send(QDBusMessage::createSignal(path, service, "Asked") << what);
+    send(what);
     std::unique_lock lock(m_mutex);
     return m_arrived.wait_for(lock, std::chrono::milliseconds(500), [&] { return m_answered == what; });
 }

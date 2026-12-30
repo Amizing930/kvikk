@@ -308,6 +308,11 @@ QJsonArray Keyboards::windows() const { return m_apps ? m_apps->windows() : QJso
 
 bool Keyboards::knowsApps() const { return m_apps && m_apps->known(); }
 
+void Keyboards::focusWindow() {
+    if (m_apps)
+        m_apps->focus();
+}
+
 Keymap Keyboards::keymap() const {
     const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper();
     if (desktop.contains("KDE")) {
