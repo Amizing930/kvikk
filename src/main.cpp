@@ -18,10 +18,23 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+
 #include "autostart.h"
 #include "backend.h"
 
 int main(int argc, char *argv[]) {
+    // Before anything needs a screen.
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArray(argv[i]) == "--version") {
+            std::puts("kvikk 0.2.2");
+            return 0;
+        }
+        if (QByteArray(argv[i]) == "--help" || QByteArray(argv[i]) == "-h") {
+            std::puts("Usage: kvikk [--background | --quit | --version]");
+            return 0;
+        }
+    }
     // QApplication instead of QGuiApplication, for the tray menu.
     QApplication app(argc, argv);
     app.setApplicationName("kvikk");
