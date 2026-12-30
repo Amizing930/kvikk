@@ -9,6 +9,7 @@
 #include <QString>
 #include <QVariantMap>
 
+#include <mutex>
 #include <optional>
 
 // Finds colors and text on screen, using tesseract. Takes screenshots with grim on Hyprland, KWin on
@@ -35,16 +36,21 @@ std::optional<QPointF> textIn(const QByteArray &table, const QString &text);
 
 } // namespace Screen
 
-// Waits for the portal's screenshot.
+// The portal's answer to one screenshot. Deletes itself, and the picture if it came too late.
 class PortalAnswer : public QObject {
     Q_OBJECT
 
 public:
-    QString file;
+    bool arrived();
+    // Stops waiting. Gives the file, or nothing if there isn't one yet.
+    QString take();
 
 public slots:
     void response(uint result, const QVariantMap &results);
 
-signals:
-    void arrived();
+private:
+    std::mutex m_mutex;
+    QString m_file;
+    bool m_arrived = false;
+    bool m_left = false;
 };

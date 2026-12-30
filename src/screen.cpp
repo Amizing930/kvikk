@@ -14,10 +14,12 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QScreen>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
 
+#include <chrono>
 #include <cstdlib>
 
 #include <fcntl.h>
@@ -26,6 +28,8 @@
 namespace {
 
 std::atomic<bool> portalRefused{false};
+// When the portal got a question it hasn't answered yet, or 0.
+std::atomic<qint64> askedPortal{0};
 
 QByteArray run(const QString &program, const QStringList &arguments, const QByteArray &input = {}) {
     QProcess process;
@@ -114,34 +118,85 @@ QImage Screen::everything() {
 }
 
 QImage Screen::fromPortal(int timeout) {
-    PortalAnswer answer;
-    QEventLoop loop;
-    QObject::connect(&answer, &PortalAnswer::arrived, &loop, &QEventLoop::quit);
-    QTimer::singleShot(timeout, &loop, &QEventLoop::quit);
+    using Clock = std::chrono::steady_clock;
+    const auto until = Clock::now() + std::chrono::milliseconds(timeout);
+    const bool main = QThread::currentThread() == qApp->thread();
+    auto waitFor = [&](auto done) {
+        while (!done()) {
+            if (Clock::now() >= until)
+                return false;
+            if (main) {
+                // Keeps the window alive.
+                QEventLoop loop;
+                QTimer::singleShot(15, &loop, &QEventLoop::quit);
+                loop.exec();
+            } else {
+                QThread::msleep(5);
+            }
+        }
+        return true;
+    };
+    // One question at a time, or GNOME stacks them on top of each other. After a minute without an
+    // answer we may ask again.
+    auto free = [] {
+        const qint64 now = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+        qint64 since = askedPortal;
+        return (since == 0 || now - since > 60000) && askedPortal.compare_exchange_strong(since, now);
+    };
+    if (!waitFor(free))
+        return {};
+    // Lives on the main thread until the answer comes, also when we stop waiting for it.
+    auto *answer = new PortalAnswer;
+    answer->moveToThread(qApp->thread());
     auto bus = QDBusConnection::sessionBus();
     const QString token = "kvikk" + QUuid::createUuid().toString(QUuid::Id128);
     const QString path = "/org/freedesktop/portal/desktop/request/" + bus.baseService().mid(1).replace('.', '_') + "/" + token;
     // Listen first, because the answer can come before the call returns.
-    bus.connect("org.freedesktop.portal.Desktop", path, "org.freedesktop.portal.Request", "Response", &answer, SLOT(response(uint,QVariantMap)));
+    bus.connect("org.freedesktop.portal.Desktop", path, "org.freedesktop.portal.Request", "Response", answer, SLOT(response(uint,QVariantMap)));
     auto call = QDBusMessage::createMethodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
                                                "org.freedesktop.portal.Screenshot", "Screenshot");
     call << QString() << QVariantMap{{"handle_token", token}, {"interactive", false}};
-    if (!bus.send(call))
+    if (!bus.send(call)) {
+        askedPortal = 0;
+        answer->deleteLater();
         return {};
-    loop.exec();
-    portalRefused = answer.file.isEmpty();
-    if (portalRefused)
-        return {};
+    }
+    waitFor([&] { return answer->arrived(); });
     // The portal saves a file every time, so remove it again.
-    const QImage image = QImage(answer.file).convertToFormat(QImage::Format_RGB32);
-    QFile::remove(answer.file);
+    const QString file = answer->take();
+    if (file.isEmpty())
+        return {};
+    const QImage image = QImage(file).convertToFormat(QImage::Format_RGB32);
+    QFile::remove(file);
     return image;
 }
 
+bool PortalAnswer::arrived() {
+    std::lock_guard lock(m_mutex);
+    return m_arrived;
+}
+
+QString PortalAnswer::take() {
+    std::lock_guard lock(m_mutex);
+    m_left = true;
+    if (m_arrived)
+        deleteLater();
+    return m_file;
+}
+
 void PortalAnswer::response(uint result, const QVariantMap &results) {
+    askedPortal = 0;
+    portalRefused = result != 0;
+    std::lock_guard lock(m_mutex);
+    m_arrived = true;
     if (result == 0)
-        file = QUrl(results.value("uri").toString()).toLocalFile();
-    emit arrived();
+        m_file = QUrl(results.value("uri").toString()).toLocalFile();
+    if (!m_left)
+        return;
+    // Too late, nobody needs the picture anymore.
+    if (!m_file.isEmpty())
+        QFile::remove(m_file);
+    deleteLater();
 }
 
 std::optional<QPointF> Screen::colorIn(const QImage &image, const QColor &color, int tolerance) {

@@ -4,12 +4,14 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <QtTest>
 
 #include <linux/input-event-codes.h>
@@ -459,6 +461,33 @@ private slots:
         QCOMPARE(*Screen::textIn(table, "OVER"), QPointF(65, 25));
         QVERIFY(!Screen::textIn(table, "start"));
         QVERIFY(!Screen::textIn(table, " "));
+    }
+
+    void screenshotsAreNeverLeftBehind() {
+        QTemporaryDir dir;
+        auto picture = [&](const QString &name) {
+            QFile file(dir.filePath(name));
+            [[maybe_unused]] const bool open = file.open(QIODevice::WriteOnly);
+            return QVariantMap{{"uri", QUrl::fromLocalFile(file.fileName()).toString()}};
+        };
+        // In time: the caller gets the file.
+        QPointer<PortalAnswer> answer = new PortalAnswer;
+        QVERIFY(!answer->arrived());
+        answer->response(0, picture("a b.png"));
+        QVERIFY(answer->arrived());
+        QCOMPARE(answer->take(), dir.filePath("a b.png"));
+        QTRY_VERIFY(answer.isNull());
+        // Too late: it's removed right away.
+        answer = new PortalAnswer;
+        QCOMPARE(answer->take(), QString());
+        answer->response(0, picture("late.png"));
+        QVERIFY(!QFile::exists(dir.filePath("late.png")));
+        QTRY_VERIFY(answer.isNull());
+        QVERIFY(!Screen::refused());
+        answer = new PortalAnswer;
+        answer->response(1, {});
+        QVERIFY(Screen::refused());
+        QCOMPARE(answer->take(), QString());
     }
 
     void triggersNeverBecomeCode() {
