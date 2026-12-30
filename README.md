@@ -13,9 +13,9 @@ in the folder you saved it in:
 
 | You have | Install with |
 | --- | --- |
-| Ubuntu 24.04 or newer, Debian 13 | `sudo apt install ./kvikk_0.3.0_amd64.deb` |
-| Fedora | `sudo dnf install ./kvikk-0.3.0-1.x86_64.fedora.rpm` |
-| openSUSE Tumbleweed | `sudo zypper install --allow-unsigned-rpm ./kvikk-0.3.0-1.x86_64.opensuse.rpm` |
+| Ubuntu 24.04 or newer, Debian 13 | `sudo apt install ./kvikk_0.3.1_amd64.deb` |
+| Fedora | `sudo dnf install ./kvikk-0.3.1-1.x86_64.fedora.rpm` |
+| openSUSE Tumbleweed | `sudo zypper install --allow-unsigned-rpm ./kvikk-0.3.1-1.x86_64.opensuse.rpm` |
 
 On Arch:
 
